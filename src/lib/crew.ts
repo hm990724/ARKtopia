@@ -94,6 +94,9 @@ export function crewSupport(s:V10,id:CrewId):V10{
  n.lastOutcome=`${CREW_PROFILES[id].post} 지원 완료 · ${gains}`;log(n,'직원 지원',n.lastOutcome,'good');
  return n;
 }
+export function medicGuidePending(s:V10):boolean{
+ return s.headquarters.transferred.includes('rabbit')&&!s.onboardingSeen?.includes('medic-controls')&&!!s.crew?.members.some(member=>member.id==='rabbit'&&member.mind>0);
+}
 /** Progressive deterioration. Early days are stable; prolonged duty and low vitals cause trouble. */
 export function crewNight(s:V10):void{
  const crew=ensureCrew(s);

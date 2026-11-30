@@ -17,9 +17,13 @@ test('DAY 003 AP 0 -> upgrades screen (no date or AP spent)',async({page})=>{
 test('AP 0 -> night handling -> day 004 and 4 AP saved',async({page})=>{
  await page.getByRole('button',{name:/야간 대응/}).last().click();
  await expect(page.getByRole('heading',{name:'밤이 오기 전에'})).toBeVisible();
+ const lesson=page.getByLabel('EVE 튜토리얼: 야간 운영 실습');
+ await expect(lesson).toContainText('격리문 방어, 휴식, 경비 중단 중 하나를 고르세요.');
  await page.getByRole('button',{name:/경비 중단/}).click();
+ await expect(lesson).toContainText('예상 잔여 전력과 차단 설비를 확인한 뒤');
  await page.getByRole('button',{name:/야간 운영 확정|무방비로 다음 날/}).last().click();
  await expect.poll(async()=>page.evaluate(key=>{const x=JSON.parse(localStorage.getItem(key));return [x.day,x.ap];},key)).toEqual([4,4]);
+ await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).onboardingSeen.includes('night-controls'),key)).toBe(true);
  await page.reload();
  await expect.poll(async()=>page.evaluate(key=>{const x=JSON.parse(localStorage.getItem(key));return [x.day,x.ap];},key)).toEqual([4,4]);
 });

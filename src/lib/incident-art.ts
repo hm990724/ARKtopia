@@ -83,7 +83,7 @@ export function incidentArtworkCandidates(id:IncidentId):readonly string[]{
  const order=GAME_EVENT_ART_ORDER.indexOf(id);
  const fallback=`/assets/events/${findIncidentArt(id)}`;
  if(order<0)return [fallback];
- const extension=id==='medic_memory'?'png':'webp';
+ const extension=id==='medic_memory'||id==='patrol_echo'?'png':'webp';
  return [
   `/assets/cinematics/origin-zero/events/EVT_${String(order+1).padStart(2,'0')}_${id}.${extension}`,
   fallback

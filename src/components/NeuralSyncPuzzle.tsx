@@ -17,7 +17,7 @@ export function memoryPattern(seed:number){const order=[0,1,2,3];for(let i=3;i>0
 export function memoryQuality(target:number[],actual:number[]){return target.filter((v,i)=>actual[i]===v).length/target.length;}
 function wave(v:Signal){return Array.from({length:121},(_,i)=>{const x=10+i*2.5,y=55-Math.sin(i/120*Math.PI*2*v.frequency+v.phase*Math.PI/180)*v.gain*.45;return x.toFixed(1)+','+y.toFixed(1)}).join(' ');}
 function Segment({id}:{id:number}){return <svg viewBox="0 0 64 36" aria-hidden="true"><path d="M0 18H64" stroke="#4c5f65" strokeDasharray="2 3"/><polyline points={patterns[id].map((v,i)=>(4+i*14)+','+(18-v*12)).join(' ')} stroke="#a8e0c9" strokeWidth="2" fill="none" strokeLinejoin="round"/></svg>}
-export default function NeuralSyncPuzzle({seed,stage,onCancel,onFinish}:{seed:number;stage:number;onCancel:()=>void;onFinish:(quality:number)=>void}){
+export default function NeuralSyncPuzzle({seed,stage,guided=false,onCancel,onFinish}:{seed:number;stage:number;guided?:boolean;onCancel:()=>void;onFinish:(quality:number)=>void}){
  const target=signalTarget(seed,stage);
  const [value,setValue]=useState<Signal>(()=>stage===0?{...target,gain:target.gain>=60?20:95}:{...target,frequency:target.frequency===5?2:target.frequency+1,phase:(target.phase+135)%360});
  const [order,setOrder]=useState(()=>{const p=memoryPattern(seed+79);return [p[2],p[0],p[3],p[1]];});
@@ -25,6 +25,7 @@ export default function NeuralSyncPuzzle({seed,stage,onCancel,onFinish}:{seed:nu
  const [picked,setPicked]=useState<number|null>(null);
  const done=useRef(false),dragFrom=useRef<number|null>(null);
  const quality=stage===2?memoryQuality(expected,order):signalQuality(target,value,stage);
+ const ready=!guided||quality>=.85;
  function swap(a:number,b:number){if(a===b||a<0||a>3||b<0||b>3)return;setOrder(old=>{const next=[...old];[next[a],next[b]]=[next[b],next[a]];return next;});setPicked(null);}
  const controls:ReadonlyArray<readonly [keyof Signal,string,number,number,number]>=stage===0?[['gain','신호 강도',10,100,1]]:[['frequency','주파수',2,5,1],['phase','위상',0,315,15]];
  const title=['환경 신호 조율','신경 파형 동기화','기억 파편 재배열'][stage]??'신경 동기화';
@@ -36,7 +37,7 @@ export default function NeuralSyncPuzzle({seed,stage,onCancel,onFinish}:{seed:nu
  <p>아래 신호 파편을 끌어서 위쪽 원본 기록과 같은 순서로 배열하세요. 터치 화면에서는 두 파편을 차례로 선택해 교환할 수 있습니다.</p>
  <small>원본 신호</small><div className="ark-neural-fragments reference">{expected.map((id,i)=><div key={i}><Segment id={id}/><span>{symbols[id]}</span></div>)}</div>
  <small>복원 중인 신호</small><div className="ark-neural-fragments">{order.map((id,i)=><button type="button" key={id} draggable aria-label={'신호 '+symbols[id]+' 위치 '+(i+1)} aria-pressed={picked===i} data-match={id===expected[i]} onDragStart={e=>{dragFrom.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i));}} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(dragFrom.current!==null)swap(dragFrom.current,i);dragFrom.current=null;}} onDragEnd={()=>{dragFrom.current=null;setPicked(null)}} onClick={()=>picked===null?setPicked(i):swap(picked,i)}><Segment id={id}/><span>{symbols[id]} · {id===expected[i]?'일치':'미정렬'}</span></button>)}</div></>}
- <div className="ark-neural-quality"><span>공명 일치율</span><strong>{Math.round(quality*100)}%</strong><meter min={0} max={100} value={quality*100} aria-label="신호 일치율"/></div><p className="ark-neural-note">{quality>=.85?'신호 안정 · 기록에 적합합니다.':quality>=.65?'허용 범위 · 추가 조율하면 정확도가 올라갑니다.':'불안정 · 조율을 계속하거나 불일치 상태로 기록할 수 있습니다.'}</p>
- <footer><button type="button" onClick={onCancel}>선택 취소</button><button type="button" onClick={()=>{if(done.current)return;done.current=true;onFinish(quality);}}>공명 기록 확정 · {Math.round(quality*100)}%</button></footer>
+ <div className="ark-neural-quality"><span>공명 일치율</span><strong>{Math.round(quality*100)}%</strong><meter min={0} max={100} value={quality*100} aria-label="신호 일치율"/></div><p className="ark-neural-note" role="status">{guided?ready?'EVE · 안정됐습니다. 이 신호를 기록하면 다음 단계로 이어집니다.':stage===2?'EVE · 원본 순서에 맞춰 파편을 모두 배치해 주세요.':'EVE · 파형이 충분히 겹치면 기록 버튼이 열립니다.':quality>=.85?'신호 안정 · 기록에 적합합니다.':quality>=.65?'허용 범위 · 추가 조율하면 정확도가 올라갑니다.':'불안정 · 조율을 계속하거나 불일치 상태로 기록할 수 있습니다.'}</p>
+ <footer><button type="button" onClick={onCancel}>선택 취소</button><button type="button" disabled={!ready} data-lesson-ready={guided&&ready} onClick={()=>{if(done.current||!ready)return;done.current=true;onFinish(quality);}}>공명 기록 확정 · {Math.round(quality*100)}%</button></footer>
  </section>
 }

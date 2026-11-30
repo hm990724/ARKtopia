@@ -13,10 +13,10 @@ test('opening scene is readable on desktop and mobile, and all hero portraits lo
 });
 test('walking feet retain the same tile baseline and scale before, during and after motion',async({page})=>{
  let s=base(5);s=startRun(s,'garden',['flashlight']);await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
- const idle=page.locator('.v33-route-current .v72-ranger');await expect(idle).toBeVisible();
- async function measure(){return idle.evaluate(el=>{const r=el.getBoundingClientRect(),t=el.closest('button').getBoundingClientRect();return {width:r.width,tile:t.width,foot:r.top+r.height*.98,anchor:t.top+t.height*.85}})}
+ const ranger=page.locator('.ark-world-ranger .v72-ranger');await expect(ranger).toBeVisible();
+ async function measure(){return ranger.evaluate(el=>{const r=el.getBoundingClientRect(),t=el.closest('.ark-world-viewport').querySelector('.v33-route-current').getBoundingClientRect();return {width:r.width,foot:r.top+r.height*.98,anchor:t.top+t.height*.85}})}
  const before=await measure();expect(Math.abs(before.foot-before.anchor)).toBeLessThan(3);
- await page.evaluate(()=>{window.walkSizes=[];window.walkPoll=setInterval(()=>{const e=document.querySelector('.v42-walker-path .v72-ranger');if(e){const r=e.getBoundingClientRect();window.walkSizes.push(r.width)}},16)});
+ await page.evaluate(()=>{window.walkSizes=[];window.walkPoll=setInterval(()=>{const e=document.querySelector('.ark-world-ranger .v72-ranger.is-walking');if(e){const r=e.getBoundingClientRect();window.walkSizes.push(r.width)}},16)});
  const target=await page.evaluate(key=>{const f=JSON.parse(localStorage.getItem(key)).field,w=f.width??7,p=f.position;return [p-w,p+1,p+w,p-1].find(i=>i>=0&&i<f.tiles.length&&Math.abs(i%w-p%w)+Math.abs(Math.floor(i/w)-Math.floor(p/w))===1&&f.tiles[i]==='empty')},KEY);expect(target).toBeDefined();
  await page.locator('.v33-route-cell').nth(target).click();await expect.poll(async()=> (await state(page)).field.position).not.toBe(s.field.position);
  const widths=await page.evaluate(()=>{clearInterval(window.walkPoll);return window.walkSizes});expect(widths.length).toBeGreaterThan(0);for(const w of widths)expect(Math.abs(w-before.width)).toBeLessThan(4);
@@ -32,7 +32,7 @@ test('CCTV comparison exposes the changed detail; observed patrol survives reloa
  await page.getByRole('button',{name:'중앙',exact:true}).click();await page.getByRole('button',{name:/야간 대응/}).last().click();
  await page.getByRole('button',{name:/직접 대응 예약/}).click();await page.getByRole('button',{name:'야간 운영 닫기'}).click();const before=await state(page);expect(before.mind).toBe(s.mind);expect(before.security.watchPlan.response).toBe('intervene');
  await page.reload();expect((await state(page)).security.watchPlan.response).toBe('intervene');
- await page.getByRole('button',{name:/야간 대응/}).last().click();await page.screenshot({path:'test-results/v73-night-plan.png',fullPage:true});await page.getByRole('button',{name:'야간 운영 확정',exact:false}).last().click();
+ await page.getByRole('button',{name:/야간 대응/}).last().click();await page.getByRole('button',{name:/경비 중단/}).click();await page.screenshot({path:'test-results/v73-night-plan.png',fullPage:true});await page.locator('[data-night-submit]').click();
  await expect.poll(async()=> (await state(page)).day).toBe(7);const after=await state(page);expect(after.security.incident.status).toBe('alert');expect(after.security.incident.steps).toBe(1);expect(after.security.lastWatch.helped).toBe(true);expect(after.mind).toBe(before.mind-5);
 });
 test('new mutant sprites and matching hero portrait are consumed by the actual roster',async({page})=>{
@@ -52,7 +52,8 @@ test('mobile CCTV and night choices fit the viewport with a reachable confirmati
  const point=page.locator('.v73-evidence-point.has-trace');await point.scrollIntoViewIfNeeded();await expect(point).toBeInViewport();await point.click();expect((await state(page)).security.incident.manualInspected).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);await page.screenshot({path:'test-results/v73-cctv-mobile.png',fullPage:true});
  await page.getByRole('button',{name:'중앙',exact:true}).click();await page.getByRole('button',{name:/야간 대응/}).last().click();await page.getByRole('button',{name:/직접 대응 예약/}).click();
- const confirm=page.getByRole('button',{name:'야간 운영 확정',exact:false}).last();await expect(confirm).toBeInViewport();await expect(page.locator('.v42-telemetry')).toBeHidden();await page.screenshot({path:'test-results/v73-night-mobile.png',fullPage:false});
+ await page.getByRole('button',{name:/경비 중단/}).click();
+ const confirm=page.locator('[data-night-submit]');await expect(confirm).toBeEnabled();await expect(confirm).toBeInViewport();await expect(page.locator('.v42-telemetry')).toBeHidden();await page.screenshot({path:'test-results/v73-night-mobile.png',fullPage:false});
 });
 
 test('first roaming MUTANT encounter shows its dedicated cinematic reveal',async({page})=>{

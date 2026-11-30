@@ -102,6 +102,19 @@ test('14 guided tutorial defense is a one-time rule, only on successful day chan
  assert.ok(x.state.onboardingSeen.includes('first-night-defense'));
  assert.equal(s.onboardingSeen.includes('first-night-defense'),false);
 });
+test('first rabbit approval takes priority at zero AP, then four wires unlock the guided night',()=>{
+ let s=game();s.ap=0;s.tutorialStep=6;s.tutorialArchiveReviewPending=true;s.headquarters.pendingAnimal='rabbit';
+ assert.equal(g.getDayEndBlocker(s).code,'tutorial-transfer');
+ assert.equal(g.resolveNightTransition(s,'standby').state,s);
+ s.tutorialArchiveReviewPending=false;s.headquarters.pendingAnimal=null;s.headquarters.transferred.push('rabbit');s.power=0;s.mind=2;
+ assert.equal(g.resolveNightTransition(s,'shield',{guided:true}).blocker.code,'night-circuit');
+ const bad=g.nightCircuitVoltage(s.day,0)%4+1;
+ assert.equal(g.attemptNightCircuit(s,0,bad),s);
+ for(let wire=0;wire<4;wire++)s=g.attemptNightCircuit(s,wire,g.nightCircuitVoltage(s.day,wire));
+ assert.equal(s.ap,0);assert.equal(s.mind,2);
+ const resolved=g.resolveNightTransition(s,'shield',{guided:true});
+ assert.equal(resolved.state.day,s.day+1);assert.equal(resolved.state.ap,4);
+});
 let fails=0;
 for(const [title,fn] of tests){try{fn();console.log('PASS',title);}catch(error){fails++;console.error('FAIL',title,error.stack||error);}}
 console.log(`${tests.length-fails}/${tests.length} v70 regressions passed`);

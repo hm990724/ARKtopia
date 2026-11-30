@@ -1,4 +1,4 @@
-import {fieldEventById,pickFieldEvent,supplyDrill,type FieldConsumable,type FieldEventEffect} from './field-events';
+import {fieldEventById,fieldSiteEvent,pickFieldEvent,supplyDrill,type FieldConsumable,type FieldEventEffect} from './field-events';
 import {mutantSecured,tickRoamingThreat,upgradeLevel,type UpgradeId} from './field-combat';
 import {regionFragments,collectOriginFragment,emptyOriginZero,ensureOriginZero,importOldOriginScans,originReadyForFinale,tickOriginDay,type OriginZeroState} from './origin-zero';
 import {emptyNarrative,ensureNarrative,type NarrativeState} from './narrative';
@@ -14,7 +14,7 @@ import {resolveNightWatch} from './night-watch';
 import {emptyVoice,ensureVoice,scheduleVoiceBreach,type VoiceState} from './voice-breach';
 import {tickHorror} from './horror-cases';
 import {emptyHqOrders,ensureHqOrders,tickHqOrders,registerHqSpecies,issueNextHqOrder,type HqOrderState} from './hq-orders';
-import {fieldVision,fieldWidth,acousticBearing,metalFloor,falseFieldSignal,revealField,revealFieldFlashlight,placeOriginFragments,createField,createCapture,adjacentField,fieldHasCover,fieldSporeNearby,fieldPressureGain,advanceSporeSpread,advanceFieldShift,advanceFieldWildlife,remainingWildlife,advanceCapture,setDevice,removeDevice,markCapturePrediction,armCaptureSeal,normalizeCapture,type FieldState,type FieldChoice,type CaptureState,type DeviceKind,type Pace} from './tactical-field';
+import {fieldVision,fieldWidth,acousticBearing,metalFloor,falseFieldSignal,revealField,revealFieldFlashlight,placeOriginFragments,createField,createCapture,adjacentField,fieldHasCover,fieldSporeNearby,fieldPressureGain,advanceSporeSpread,advanceFieldShift,advanceFieldWildlife,remainingWildlife,advanceCapture,setDevice,removeDevice,markCapturePrediction,armCaptureSeal,normalizeCapture,type FieldState,type FieldTutorialStep,type FieldChoice,type CaptureState,type DeviceKind,type Pace} from './tactical-field';
 import {EXTENDED_INCIDENT_IDS,extendedIncidentDefs,extendedIncidentWeight,extendedIncidentCosts,queueIncidentFollowup,resolveExtendedIncident,type ExtendedIncidentId} from './incident-content';
 import {allocateFacilityPower,normalizeFacilityPowerOrder,previewFacilityPower,type FacilityPowerState} from './facility-power';
 import {firstCarePhase} from './navigation';
@@ -457,6 +457,12 @@ export function previewIncident(s:V10,option:number):{available:boolean;effects:
 }
 export type NightChoice='shield'|'rest'|'standby';
 export type DayEndBlocker={code:string;message:string;tab:'hub'|'expedition'|'hq'|'cctv'|'synthesis'|'records';actionLabel:string};
+export function firstRabbitTransferPending(s:V10){
+ return !!s.tutorialArchiveReviewPending&&s.headquarters?.pendingAnimal==='rabbit'&&!s.headquarters.transferred.includes('rabbit');
+}
+export function firstNightLessonPending(s:V10){
+ return (s.tutorialStep===6||!!s.onboardingSeen?.includes('first-care-camera-done'))&&!!s.headquarters?.transferred.includes('rabbit')&&!s.onboardingSeen?.includes('first-night-defense');
+}
 /** One source of truth for UI and simulation. AP and power are deliberately NOT blockers. */
 export function getDayEndBlocker(s:V10):DayEndBlocker|null{
  if(s.phase!=='day')return {code:'phase',message:'현재는 낮 운영 단계가 아닙니다. 진행 중인 결말 또는 전환 화면을 먼저 마치세요.',tab:'hub',actionLabel:'중앙 화면 보기'};
@@ -468,6 +474,7 @@ export function getDayEndBlocker(s:V10):DayEndBlocker|null{
  if(s.voice?.pending)return {code:'voice',message:'정문 미확인 음성이 남아 있습니다. CCTV에서 조사하고 판정하세요.',tab:'cctv',actionLabel:'CCTV 음성 조사'};
  if(s.hqOrders?.active?.status==='offered')return {code:'hq-order',message:'미처리된 본부 명령이 있습니다. 본부 화면에서 응답하세요.',tab:'hq',actionLabel:'본부 명령으로 이동'};
  if(s.pathologyPending)return {code:'pathology',message:'병리 검사 후속 처리가 남았습니다. 결과를 보존하거나 본부에 제출하세요.',tab:'synthesis',actionLabel:'검사 결과 처리'};
+ if(firstRabbitTransferPending(s))return {code:'tutorial-transfer',message:'첫 토끼의 생체 이송을 승인한 뒤 야간 대응을 진행하세요.',tab:'hq',actionLabel:'본부 이송 승인으로 이동'};
  if(s.headquarters?.pendingScene)return {code:'hq-scene',message:'본부 기밀 기록을 확인하고 대화를 마쳐야 합니다.',tab:'hq',actionLabel:'본부 기록 확인'};
  if(s.archive?.revealPending)return {code:'archive-reveal',message:'해독한 기밀 사진의 기록을 먼저 확인하세요.',tab:'records',actionLabel:'기밀 기록 확인'};
  return null;
@@ -479,18 +486,20 @@ export function getNightCircuitState(s:V10):NightCircuit{return s.nightCircuit?.
 /** A wrong connection has a facility cost; progress is saved in the game state. */
 export function attemptNightCircuit(s:V10,terminal:number,socket?:number):V10{
  const circuit=getNightCircuitState(s);
- if(s.phase!=='day'||!Number.isInteger(terminal)||terminal<0||terminal>3||circuit.order.includes(terminal)||circuit.completed||circuit.faults>=3||s.mind<4||s.run||s.pending||s.pendingIncident)return s;
+ const lesson=firstNightLessonPending(s);
+ if(s.phase!=='day'||!Number.isInteger(terminal)||terminal<0||terminal>3||circuit.order.includes(terminal)||circuit.completed||(!lesson&&(circuit.faults>=3||s.mind<4))||s.run||s.pending||s.pendingIncident||firstRabbitTransferPending(s))return s;
  const order=[...circuit.order,terminal],sequence=nightCircuitSequence(s.day);
  const n=copy(s) as V10;
  if(socket===undefined?sequence.slice(0,order.length).every((value,index)=>value===order[index]):nightCircuitVoltage(s.day,terminal)===socket){
-  n.nightCircuit={...circuit,order,completed:order.length===4};if(order.length===4){n.mind=cap(n.mind-3);n.lastOutcome='격리문 보조회로 정비 완료 · 정신력 -3';}
+  n.nightCircuit={...circuit,order,faults:lesson?0:circuit.faults,completed:order.length===4};if(order.length===4){if(!lesson)n.mind=cap(n.mind-3);n.lastOutcome=lesson?'격리문 보조회로 배선 실습 완료':'격리문 보조회로 정비 완료 · 정신력 -3';}
   return n;
  }
+ if(lesson)return s;
  n.nightCircuit={...circuit,order:socket===undefined?[]:circuit.order,faults:circuit.faults+1,completed:false};
  n.power=Math.max(0,n.power-4);n.facility=Math.max(0,n.facility-3);n.threat=cap(n.threat+3);
  return summary(n,'야간 보조회로 오접속',socket===undefined?'전압 순서가 맞지 않습니다. 보호 회로가 재설정되며 전력 -4%, 시설 안정 -3%, 외부 위협 +3이 발생했습니다. 세 번 틀리면 오늘의 회로 정비가 잠깁니다.':'선과 소켓의 색이 다릅니다. 전력과 시설 안정도가 떨어졌습니다. 연결한 선은 그대로 유지됩니다.','bad');
 }
-export function installNightSpare(s:V10):V10{if(s.phase!=='day'||s.run||s.pending||s.pendingIncident||s.parts<1||getNightCircuitState(s).completed)return s;const n=copy(s) as V10;n.parts--;n.nightCircuit={day:n.day,order:nightCircuitSequence(n.day),faults:0,completed:true};return summary(n,'격리문 예비 회로 장착','부품 1개로 야간 회로를 복구했습니다.','good');}
+export function installNightSpare(s:V10):V10{if(s.phase!=='day'||s.run||s.pending||s.pendingIncident||firstRabbitTransferPending(s)||firstNightLessonPending(s)||s.parts<1||getNightCircuitState(s).completed)return s;const n=copy(s) as V10;n.parts--;n.nightCircuit={day:n.day,order:nightCircuitSequence(n.day),faults:0,completed:true};return summary(n,'격리문 예비 회로 장착','부품 1개로 야간 회로를 복구했습니다.','good');}
 export function previewNight(s:V10,nightChoice:NightChoice,options:{maintained?:boolean;guided?:boolean}={}){
  const circuit=getNightCircuitState(s);
  const maintained=options.maintained??(circuit.completed&&circuit.faults<3);
@@ -506,7 +515,7 @@ export function resolveNightTransition(s:V10,nightChoice:NightChoice,options:{ma
  const blocker=getDayEndBlocker(s);
  const preview=previewNight(s,nightChoice,options);
  if(blocker)return {state:s,success:false,blocker,applied:preview.applied};
- if(nightChoice==='shield'&&!options.guided&&!(options.maintained??getNightCircuitState(s).completed))return {state:s,success:false,blocker:{code:'night-circuit',message:'격리문 방어 강화에는 보조회로 정비가 필수입니다.',tab:'hub' as const,actionLabel:'회로 정비'},applied:preview.applied};
+ if(nightChoice==='shield'&&(!options.guided||firstNightLessonPending(s))&&!(options.maintained??getNightCircuitState(s).completed))return {state:s,success:false,blocker:{code:'night-circuit',message:'격리문 방어 강화에는 보조회로 정비가 필수입니다.',tab:'hub' as const,actionLabel:'회로 정비'},applied:preview.applied};
  if(preview.applied!==nightChoice)return {state:s,success:false,blocker:{code:'night-power',message:'전력이 부족합니다. 다른 야간 작전을 선택하십시오.',tab:'hub' as const,actionLabel:'작전 재선택'},applied:preview.applied};
  const supported=options.guided&&s.power<28?{...s,power:28}:s;
  const prepared=preview.repairFacilityBonus?{...supported,power:cap(supported.power+4),facility:cap(supported.facility+6)}:supported;
@@ -592,21 +601,22 @@ export function resolveHeadquarters(s:V10,choice:HeadquartersChoice):V10 {
 export {dailyWork,extract,finish};
 
 // V67: Pathology is evidence gathering, not animal creation. No chimera can be produced here.
-export function runPathology(s:V10,id:AnimalId,method:PathologyMethod,rand=Math.random()):V10{
+export function runPathology(s:V10,id:AnimalId,method:PathologyMethod,rand=Math.random(),quality=.8):V10{
  const a=s.animals.find(x=>x.id===id);const old=s.pathologyRecords??[];
  const carePhase=firstCarePhase(s);
  if(carePhase&&carePhase!=='examine'&&carePhase!=='resonance')return s;
  const firstExam=carePhase==='examine';
  if(firstExam&&(id!=='rabbit'||method!=='noninvasive'))return s;
- if(!s.facilities?.synthesis||!a||s.pathologyPending||s.phase!=='day'||s.run||s.pending||s.ap<(method==='clinical'?2:1)||s.power<(method==='clinical'?10:5))return s;
+ const apCost=firstExam?0:method==='clinical'?2:1;
+ if(!s.facilities?.synthesis||!a||s.pathologyPending||s.phase!=='day'||s.run||s.pending||s.ap<apCost||s.power<(method==='clinical'?10:5))return s;
  if(method==='postmortem'?a.alive||old.some(r=>r.id===id&&r.method==='postmortem'):!a.alive||s.security.escapedIds.includes(id))return s;
  if(method!=='postmortem'&&old.some(r=>r.id===id&&r.day===s.day))return s;
  if(method==='clinical'&&s.medicine<1)return s;
  const n=copy(s) as V10;const animal=n.animals.find(x=>x.id===id)!;
- n.ap-=method==='clinical'?2:1;n.power-=method==='clinical'?10:5;
+ n.ap-=apCost;n.power-=method==='clinical'?10:5;
  if(method==='clinical')n.medicine--;
  const stable=cap((animal.hp-animal.stress+100)/2);
- const chance=Math.max(.18,Math.min(.91,(method==='postmortem'?.72:method==='clinical'?.56:.67)+(stable-50)/350+(n.facility-60)/460));
+ const chance=Math.max(.18,Math.min(.91,(method==='postmortem'?.72:method==='clinical'?.56:.67)+(stable-50)/350+(n.facility-60)/460+(Math.max(0,Math.min(quality,1))-.8)*.2));
  const success=firstExam||rand<chance;
  const subject=animal.name;
  const titles:Record<PathologyMethod,string>={noninvasive:'체액·털 검체',clinical:'정밀 신경 검사',postmortem:'사후 검시'};
@@ -663,13 +673,13 @@ export function tickFieldSpores(s:V10):boolean{
  return true;
 }
 /** Environmental spread and the roaming predator advance on the expedition clock. */
-export function tickAutonomousSpores(s:V10):V10{
+export function tickAutonomousSpores(s:V10,wildlifeIdle=true):V10{
  if(!s.run||!s.field||s.run.firstTutorial||s.phase!=='day'||s.pending||s.field.combat||s.field.choice)return s;
  const n=copy(s) as V10,field=n.field!,beforePosition=field.threat?.position,beforeThreat=!!field.threat;
  field.autonomousTicks=(field.autonomousTicks??0)+1;
  field.noise=Math.max(0,field.noise-(field.concealed?7:2));
  advanceSporeSpread(field);
- if(!n.capture)advanceFieldWildlife(field);
+ if(wildlifeIdle&&!n.capture)advanceFieldWildlife(field);
  const contaminated=fieldSporeNearby(field)&&tickFieldSpores(n);
  const contaminationMessage=contaminated?n.lastOutcome:null;
  const interrupted=tickRoamingThreat(n);
@@ -702,8 +712,15 @@ export function toggleFieldLight(s:V10):V10{
  return n;
 }
 export function listenField(s:V10,kind:'animal'|'exit'|'threat'|'fragment'):V10{if(!s.field||!s.run||s.capture||s.field.combat||s.field.choice||s.pending||s.stamina<3)return s;const signal=acousticBearing(s.field,kind);if(!signal)return s;const n=copy(s) as V10;n.stamina=cap(n.stamina-2);n.field!.noise=cap(n.field!.noise-12);n.field!.acoustic=signal;const label=kind==='animal'?'생체 울음':kind==='exit'?'귀환 유도음':kind==='fragment'?'기록 단말 잔향':'변이체 발소리';n.lastOutcome=n.field!.lastEvent=label+' · '+signal.direction+' · '+signal.range+' · ST -2';const message=n.lastOutcome;if(tickFieldSpores(n))n.lastOutcome=n.field!.lastEvent=message+' · '+n.lastOutcome;return n;}
+const fieldPaceCost:Record<Pace,number>={quiet:1,normal:2,fast:5};
+function finishFieldMovementLesson(n:V10,observation:string):string{
+ const before=n.stamina;
+ n.field!.tutorialStep='complete';
+ n.stamina=cap(before+8);
+ return observation+' · 이동 실습 완료'+(n.stamina>before?` · 현장 ST +${n.stamina-before}`:'');
+}
 export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
- if(s.run&&s.field&&!s.capture&&!s.field.combat&&s.stamina<2)return leaveField(s,'탈진 · 긴급 귀환');
+ if(s.run&&s.field&&!s.capture&&!s.field.combat&&s.stamina<=0)return leaveField(s,'탈진 · 긴급 귀환');
  if(!s.run||!s.field||s.capture||s.phase!=='day'||s.pending||!adjacentField(s.field.position,destination,s.field.width??7,s.field.tiles.length)||s.field.choice||s.field.combat)return s;
  const tile=s.field.tiles[destination];if(tile==='wall'){if((s.run.region!=='rail'&&((!s.field.lightOff&&(s.field.lightSteps??0)>0)||s.run.gear.includes('scanner')))||s.field.discovered?.includes(destination))return s;const n=copy(s) as V10;n.field!.discovered=[...new Set([...(n.field!.discovered??[]),destination])];n.stamina=cap(n.stamina-1);n.lastOutcome=n.field!.lastEvent='금속 벽에 닿았습니다. 다른 방향을 찾으세요. ST -1';return n;}
  const n=copy(s) as V10;const field=n.field!;const run=n.run!;
@@ -714,7 +731,11 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
  if(firstVisit)field.visited.push(destination);
  const noisy=pace==='fast';const metal=metalFloor(field,destination);const masked=run.region==='rail';
  field.noise=Math.max(0,Math.min(100,field.noise+(noisy?18:pace==='normal'?7:-4)+(metal?(noisy?18:pace==='normal'?10:1):0)+(run.region==='tunnels'&&pace!=='quiet'?6:0)+(run.region!=='rail'&&lightWasOn?(noisy?7:3):0)));
- n.stamina=cap(n.stamina-(noisy?4:pace==='normal'?2:1));
+ const guidedMovement=run.firstTutorial&&field.tutorialStep!==undefined&&field.tutorialStep!=='complete';
+ // Keep quarter-point costs across mixed paces and save/reload while the HUD shows whole ST.
+ const effort=(field.staminaRemainder??0)+fieldPaceCost[pace];
+ n.stamina=cap(n.stamina-(guidedMovement?(noisy?4:pace==='normal'?2:1):Math.floor(effort/4)));
+ if(!guidedMovement)field.staminaRemainder=effort%4;
  const exposed=pace==='fast'?9:pace==='normal'?5:2;
  run.exposure+=exposed;
  const shard=field.originFragments?.[destination];const recovered=shard!==undefined&&collectOriginFragment(n,shard);if(shard!==undefined)delete field.originFragments![destination];
@@ -737,7 +758,7 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
    n.mind=cap(n.mind-Math.max(0,Math.floor(damage/3)));
    observation=`감염성 포자에 노출됐습니다. 방호 -${damage}, 감염 위험 증가.`;
   }else if(tile==='signal'){
-   if(run.region==='archive'){observation='불규칙한 신호가 수신됩니다. 진위 확인이 필요합니다.';}else{n.knowledge+=4;n.clues++;field.clues++;earnDuringRun(run,'knowledge',4);earnDuringRun(run,'clues',1);observation='폐쇄된 연구 신호를 복원했습니다. 지식 +4, 기록 단서 +1.';}
+   if(run.region==='archive'||width>8){observation='조사할 만한 현장 신호를 확인했습니다.';}else{n.knowledge+=4;n.clues++;field.clues++;earnDuringRun(run,'knowledge',4);earnDuringRun(run,'clues',1);observation='폐쇄된 연구 신호를 복원했습니다. 지식 +4, 기록 단서 +1.';}
   }else if(tile==='animal'){
    field.tiles[destination]='empty';if(field.wildlifeTrails)delete field.wildlifeTrails[destination];field.encountered=remainingWildlife(field).length===0;field.wildlifeIndex=remainingWildlife(field)[0]??destination;delete field.acoustic;
    const firstRabbit=n.lifeSaved===0&&!(field.seenSpecies??[]).includes('rabbit')&&!n.animals.some(a=>a.id==='rabbit'&&a.alive)&&run.region==='garden'&&(!field.wildlifeSpecies?.[destination]||field.wildlifeSpecies[destination]==='rabbit');
@@ -760,7 +781,7 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
  if(firstVisit && tile==='empty' && !run.firstTutorial){
   const regionalRisk=regions.find(r=>r.id===run.region)!.danger;
   const roll=((n.day*47+destination*71+field.steps*13+(field.sortie??0)*19)%101);
-  if(roll<22){const amount=1+Math.floor(regionalRisk/45);n.scrap+=amount;earnDuringRun(run,'scrap',amount);observation=`길가의 버려진 자재를 자동 회수했습니다. 고철 +${amount}.`;}
+  if(roll<13){const amount=1+Math.floor(regionalRisk/45);n.scrap+=amount;earnDuringRun(run,'scrap',amount);observation=`길가의 버려진 자재를 자동 회수했습니다. 고철 +${amount}.`;}
   else if(roll>95-Math.floor(regionalRisk/30)&&(field.sporeSpread?.turn??0)>=3){
    const damage=1+Math.floor(regionalRisk/27);n.mind=cap(n.mind-damage);n.infection=cap(n.infection+Math.max(0,damage-(run.gear.includes('filter')?2:0)));
    observation=`불안정한 잔해에 발을 헛디뎠습니다. 정신력 -${damage}.`;
@@ -773,13 +794,13 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
  const eventSeed=(n.day*17+destination*29+field.steps*11+(field.sortie??0)*43)>>>0;
  const eventKind=tile==='cache'||tile==='signal'||tile==='hazard'?tile:undefined;
  const guidedCache=run.firstTutorial&&width>8&&tile==='cache';
- const ordinaryEvent=!run.firstTutorial&&width>8&&eventKind&&!(tile==='signal'&&run.region==='archive')&&eventSeed%100<(tile==='cache'?78:tile==='signal'?60:32);
+ const ordinaryEvent=!run.firstTutorial&&width>8&&eventKind&&!(tile==='signal'&&run.region==='archive')&&(eventKind!=='hazard'||eventSeed%100<32);
  const unopened=tile==='cache'?field.unopenedCaches?.[destination]:undefined;
  if(unopened&&!field.combat&&!field.choice){
   field.choice=unopened;
   observation=`${unopened.title} · 앞서 표시한 발견 지점입니다.`;
  }else if(firstVisit&&!field.combat&&!field.choice&&(guidedCache||ordinaryEvent)){
-  const event=guidedCache?supplyDrill:pickFieldEvent(eventKind!,eventSeed,field.eventHistory??[]);
+  const event=guidedCache?supplyDrill:eventKind==='cache'||eventKind==='signal'?fieldSiteEvent(eventKind,n.day,field.sortie??0,destination):pickFieldEvent('hazard',eventSeed,field.eventHistory??[]);
   field.choice={id:`${n.day}-${field.sortie??0}-${destination}`,kind:event.kind,title:event.title,description:event.description,danger:0,reward:0,eventId:event.id};
   field.eventHistory=[...(field.eventHistory??[]),event.id];
   observation='현장에서 조사할 만한 흔적을 발견했습니다.';
@@ -794,10 +815,15 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
   n.scrap++;earnDuringRun(run,'scrap',1);
   observation='잠금이 풀린 빈 상자에서 재활용할 금속을 챙겼습니다. 고철 +1.';
  }
- if(!run.firstTutorial&&!field.choice&&!n.capture)advanceFieldWildlife(field);
- if(run.firstTutorial&&width>8&&field.origin!==undefined){
-  if(field.tutorialStep==='move-run')advanceFieldWildlife(field,field.origin+5);
-  if(field.tutorialStep==='cache')advanceFieldWildlife(field,field.origin+6);
+ if(!run.firstTutorial||n.lifeSaved>0)advanceFieldWildlife(field);
+ else if(width>8&&field.origin!==undefined){
+  const lessonTargets:Partial<Record<FieldTutorialStep,number>>={'move-quiet':6,'move-walk':7,'move-run':6,spore:5,cache:6};
+  const offset=field.tutorialStep?lessonTargets[field.tutorialStep]:undefined;
+  if(offset!==undefined)advanceFieldWildlife(field,field.origin+offset);
+  if(field.tutorialStep==='cache'&&destination===field.origin+width+4){
+   if(field.choice)field.tutorialStep='supply-choice';
+   else observation=finishFieldMovementLesson(n,observation);
+  }
  }
  if(metal)observation+=' · 금속 바닥 '+(pace==='quiet'?'조용히 통과.':'울림 발생. 주변 추적 위험 증가.');
  if(field.noise>=65 && !field.encountered){n.threat=cap(n.threat+4);observation+=' 소음이 높아 주변 경계 신호가 증가했습니다.';}
@@ -927,6 +953,7 @@ export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk'|number,r
     n.lastOutcome+=' '+option.risk.result;
    }
   }
+  if(run.firstTutorial&&field.tutorialStep==='supply-choice')n.lastOutcome=finishFieldMovementLesson(n,n.lastOutcome);
   recordFieldChoice(n,choice.title,option?.label??event.passLabel,n.mind<s.mind||n.infection>s.infection);
   if(!run.firstTutorial&&(n.stamina<=0||n.mind<=0))return leaveField(n,n.stamina<=0?'탈진 · 긴급 귀환':'정신력 소진 · 긴급 귀환');
   return n;
@@ -958,6 +985,7 @@ export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk'|number,r
   }
  }
  const sideOutcome=n.lastOutcome;if(tickFieldSpores(n))n.lastOutcome=sideOutcome+' · '+n.lastOutcome;else n.lastOutcome=sideOutcome;
+ if(run.firstTutorial&&field.tutorialStep==='supply-choice')n.lastOutcome=finishFieldMovementLesson(n,n.lastOutcome);
  recordFieldChoice(n,choice.title,{leave:'지나간다',survey:'신중 조사',risk:'강행 회수'}[action],action==='risk');
  if(n.stamina<=0){n.mind=cap(n.mind-5);return leaveField(n,'탈진 · 긴급 귀환');}
  if(n.mind<=0)return leaveField(n,'신경 신호 위험 · 긴급 귀환');

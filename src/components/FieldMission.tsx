@@ -1,8 +1,7 @@
 "use client";
 import ArtSlot from './ArtSlot';
-import {fieldEventById,type FieldConsumable,type FieldMotion} from '@/lib/field-events';
+import {fieldEventById,fieldSiteEvent,fieldSiteLabel,type FieldConsumable,type FieldMotion} from '@/lib/field-events';
 import FieldActionAnimation from './FieldActionAnimation';
-import useFieldMotion from './useFieldMotion';
 import './field-live.css';
 import {fieldEventChanges,type FieldChange} from '@/lib/field-event-report';
 import {gameplayArt} from '@/lib/gameplay-art';
@@ -67,7 +66,25 @@ import {
   Lock,
   UnlockKeyhole,
   Target,
+  BookOpen,
+  Zap,
+  ChevronRight,
 } from "./PixelIcons";
+
+const fieldChoiceIcons:Partial<Record<FieldMotion,typeof MoveRight>>={
+  pack:Package,unlatch:UnlockKeyhole,trail:Footprints,rest:HeartPulse,
+  page:BookOpen,photo:ScanEye,signal:Radio,listen:Radio,'radio-reply':Radio,
+  'power-cut':Zap,shutter:ShieldAlert,avoid:MoveRight,
+};
+const fieldSiteProps:Record<string,string>={
+  '무전기':'radio','교대 기록':'ledger','중계기':'relay','통로 등':'lamp',
+  '철망의 종':'bell','모니터':'screen','배관':'pipe',
+};
+const fieldSupplyIcons:Record<string,string>={
+  '전선 수레':'parts','구조 가방':'medicine','적재 수레':'scrap','대피함':'room','먹이통':'food','포장재':'parts',
+};
+
+const fieldPickupIcon:Record<string,string>={고철:'scrap',부품:'parts',식량:'food',지식:'knowledge','기록 단서':'clue','보존 CR':'credits'};
 
 type Props = {
   state: V10;
@@ -84,6 +101,7 @@ type Props = {
   onConsumable: (item: FieldConsumable) => void;
   onMedkit: () => void;
   onCombat: (action:CombatAction,prepared?:{before:V10;after:V10})=>void;
+  playCombatSound: (frequency:number,duration:number)=>void;
   onDecision: (action: "leave" | "survey" | "risk" | number) => V10 | undefined;
   lootPulse?:{id:number;entries:{name:string;delta:number;unit:string}[]}|null;
   onLootPulseDone?: (id:number)=>void;
@@ -235,6 +253,7 @@ export default function FieldMission({
   onMedkit,
   onDecision,
   onCombat,
+  playCombatSound,
   lootPulse,
   onLootPulseDone,
   feedback,
@@ -251,7 +270,7 @@ export default function FieldMission({
   const [huntEffect,setHuntEffect]=useState<{cell:number;kind:string;serial:number}|null>(null);
   const huntEffectTimer=useRef<number|undefined>(undefined);
   const huntEffectSerial=useRef(0);
-  const [walking, setWalking] = useState<{ from: number; to: number } | null>(
+  const [walking, setWalking] = useState<{ from: number; to: number; pace: Pace } | null>(
     null,
   );
   const [netAim,setNetAim]=useState<{cell:number;x:number;y:number;quality:number}|null>(null);
@@ -262,7 +281,6 @@ export default function FieldMission({
   const walkCommit = useRef<V10 | null>(null);
   const [facing,setFacing]=useState<WalkDirection>('down');
   const viewport=useRef<HTMLDivElement>(null);
-  const world=useRef<HTMLDivElement>(null);
   const [viewWidth,setViewWidth]=useState(0);
   const [measuredHeight,setMeasuredHeight]=useState(0);
   const path=useRef<number[]>([]);
@@ -301,11 +319,8 @@ export default function FieldMission({
   const cellSize=Math.max(1,viewWidth/Math.min(viewColumns,columns));
   const viewHeight=Math.min((field?fieldHeight(field):8)*cellSize,viewWidth*(liveExpedition ? .73 : .82));
   const visibleHeight=measuredHeight||viewHeight;
-  const motion=useFieldMotion({enabled:liveExpedition&&!huntOpen,blocked:movementBlocked,state,pace,view:{cellSize,width:viewWidth,height:visibleHeight},world,route:path,onMove:(target,stride)=>{
-    if(notice)setNotice('');
-    return onMove(target,stride);
-  }});
-  const isMoving=Boolean(walking)||motion.moving;
+  const isMoving=Boolean(walking);
+
   useEffect(()=>{
     if(!movementBlocked)return;
     if(walkTimeout.current)clearTimeout(walkTimeout.current);
@@ -313,7 +328,7 @@ export default function FieldMission({
     path.current=[];
     setWalking(null);
   },[movementBlocked]);
-  function walkTo(target: number) {
+  function walkTo(target: number, stride: Pace=pace) {
     if (
       walkTimeout.current ||
       walkCommit.current===latestField.current ||
@@ -329,7 +344,6 @@ export default function FieldMission({
     )
       return;
     setNotice("");
-    if(liveExpedition){path.current.unshift(target);return;}
     setFacing(directionForMove(field.position,target,fieldWidth(field)));
     if(field.tiles[target]==='wall'){
       path.current=[];
@@ -337,21 +351,21 @@ export default function FieldMission({
       else setNotice('통로가 막혀 있습니다. 다른 방향으로 이동하세요.');
       return;
     }
-    setWalking({ from: field.position, to: target });
+    setWalking({ from: field.position, to: target, pace:stride });
     walkTimeout.current = setTimeout(() => {
       const current=latestField.current;
       if(current.field?.position===field.position&&!current.capture&&!current.pending&&!current.field.choice&&!current.field.combat&&!document.querySelector('[aria-modal="true"]')){
-        const after=latestMove.current(target, pace);
+        const after=latestMove.current(target, stride);
         if(after)walkCommit.current=current;
         if(field.tutorialStep?.startsWith('move-')&&after?.field){
-          setStepCue({st:after.stamina-current.stamina,risk:(after.field.pressure??0)-(current.field.pressure??0),step:after.field.steps,pace});
+          setStepCue({st:after.stamina-current.stamina,risk:(after.field.pressure??0)-(current.field.pressure??0),step:after.field.steps,pace:stride});
         }
       }else{
         path.current=[];
       }
       setWalking(null);
       walkTimeout.current = null;
-    }, pace==='fast'?125:pace==='quiet'?510:285);
+    }, stride==='fast'?125:stride==='quiet'?510:285);
   }
   const walkToRef = useRef(walkTo);
   walkToRef.current = walkTo;
@@ -360,11 +374,11 @@ export default function FieldMission({
     const keys:Record<string,[number,number]>={KeyW:[0,-1],ArrowUp:[0,-1],KeyS:[0,1],ArrowDown:[0,1],KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]};
     const pressed=new Set<string>();
     let buffered:string|undefined;
+    let sprint=false;
     let blockedCell:number|undefined;
-    function reset(){pressed.clear();buffered=undefined;blockedCell=undefined;path.current=[];}
+    function reset(){pressed.clear();buffered=undefined;blockedCell=undefined;sprint=false;path.current=[];}
     function advance(){
       const {field,run,capture,pending}=latestField.current;
-      if(run&&!run.firstTutorial)return;
       if(!field||!run||capture||pending||field.choice||field.combat||(field.tutorialStep?.endsWith('-result')||field.tutorialStep==='spore-observe')||document.querySelector('[aria-modal="true"]')){
         reset();return;
       }
@@ -379,17 +393,18 @@ export default function FieldMission({
         if(blockedCell===next)return;
         blockedCell=next;
       }else blockedCell=undefined;
-      walkToRef.current(next);
+      walkToRef.current(next,sprint&&!run.firstTutorial?'fast':undefined);
     }
     function down(event:KeyboardEvent){
-      if(!latestField.current.run?.firstTutorial)return;
+      if(!latestField.current.run)return;
+      if(event.key==='Shift')sprint=true;
       if(!keys[event.code]||event.ctrlKey||event.metaKey||event.altKey)return;
       if((event.target instanceof Element&&event.target.closest('input,textarea,select,[contenteditable]'))||document.querySelector('[aria-modal="true"]')||latestField.current.capture)return;
       event.preventDefault();
       if(event.repeat)return;
       path.current=[];blockedCell=undefined;pressed.add(event.code);buffered=event.code;advance();
     }
-    function up(event:KeyboardEvent){pressed.delete(event.code);}
+    function up(event:KeyboardEvent){pressed.delete(event.code);if(event.key==='Shift')sprint=false;}
     const timer=window.setInterval(advance,35);
     window.addEventListener('keydown',down);
     window.addEventListener('keyup',up);
@@ -426,7 +441,7 @@ export default function FieldMission({
   const choice=field.choice;
   const event=fieldEventById(choice?.eventId);
   const encounterArt=event?.art??(choice?.kind==='hazard'?'/assets/field/objects/spore-colony.webp'
-    :`/assets/cinematics/origin-zero/events/${choice?.kind==='signal'?'field-dark-monitor':'field-supply-drill'}.webp`);
+    :`/assets/field/events/${choice?.kind==='signal'?'field-dark-monitor':'field-supply-drill'}.webp`);
   function resolveEncounter(action:number|'leave'|'survey'|'risk'){
     if(!choice)return;
     const after=onDecision(action);
@@ -458,7 +473,8 @@ export default function FieldMission({
   const cameraTarget=walking?.to??field.position;
   const cameraX=Math.max(0,Math.min(worldWidth-viewWidth,(cameraTarget%width+.5)*cellSize-viewWidth/2));
   const cameraY=Math.max(0,Math.min(worldHeight-visibleHeight,(Math.floor(cameraTarget/width)+.5)*cellSize-visibleHeight/2));
-  const travelMs=pace==='fast'?125:pace==='quiet'?510:285;
+  const activePace=walking?.pace??pace;
+  const travelMs=activePace==='fast'?125:activePace==='quiet'?510:285;
   function travelTo(target:number){
     if(walkTimeout.current||field!.choice||field!.combat)return;
     const start=field!.position;
@@ -570,7 +586,7 @@ export default function FieldMission({
               ? hunt.tutorial
                 ? "풀숲에서 흰 토끼의 신호가 들립니다."
                 : "청음으로 이동 영역을 좁히고 풀숲의 흔적을 분석한 다음 직접 그물을 던지세요. 동물은 행동마다 이동합니다. 수색만으로는 포획되지 않습니다."
-              : liveExpedition?"WASD / 방향키 · Shift 달리기 · 지도 클릭 이동":"WASD나 방향키를 누르고 있으면 계속 이동합니다. 보이는 장소를 클릭해서 이동할 수도 있습니다."}
+              : liveExpedition?"WASD / 방향키 · 한 칸씩 이동 · Shift 달리기":"WASD나 방향키를 누르고 있으면 계속 이동합니다. 보이는 장소를 클릭해서 이동할 수도 있습니다."}
           </p>
         </div>
         {!hunt&&liveExpedition&&<div className="ark-live-resources" aria-label="탐사 자원"><span>EVE <b>{state.eve}%</b></span><span>감염 <b>{state.infection}%</b></span></div>}
@@ -1073,9 +1089,8 @@ export default function FieldMission({
                   </div>
                   {relayBearing && <small className="v74-relay-bearing" role="status">CCTV · {relayBearing}</small>}
                 </div>
-                <div className="ark-world-viewport" ref={viewport} style={{height:viewWidth?viewHeight:undefined}} data-region={run.region} data-light={lightOn} data-stride={isMoving?(liveExpedition?motion.pace:pace):undefined} data-threat-drill={isThreatListeningDrill(field)} data-alert={threatSignal?.stage==='chase'?'chase':undefined}>
+                <div className="ark-world-viewport" ref={viewport} style={{height:viewWidth?viewHeight:undefined}} data-region={run.region} data-light={lightOn} data-stride={isMoving?activePace:undefined} data-threat-drill={isThreatListeningDrill(field)} data-alert={threatSignal?.stage==='chase'?'chase':undefined}>
                 <div
-                  ref={world}
                   className={
                     "v33-route-map v57-field-map v33-biome-" + run.region+(blind?" ark-blind-field":"")+(directionalLight?" ark-directional-light":"")
                   }
@@ -1123,6 +1138,10 @@ export default function FieldMission({
                         ) &&
                         (tile !== "wall" || (blind&&!visible)) &&
                         !field.choice && !field.combat;
+                    const site=visible&&liveExpedition&&width>8&&(tile==='cache'||tile==='signal'&&run.region!=='archive')
+                      ?fieldSiteLabel(fieldSiteEvent(tile,state.day,field.sortie??0,i).id):undefined;
+                    const siteProp=site?fieldSiteProps[site]:undefined;
+                    const supplyIcon=site?fieldSupplyIcons[site]:undefined;
                     return (
                       <button
                         type="button"
@@ -1151,7 +1170,7 @@ export default function FieldMission({
                             ? "미확인 지점"
                             : here
                               ? "담당자 위치"
-                              : tile === "animal"
+                              : site??(tile === "animal"
                                 ? "생체 신호 포착"
                                 : tile === "track"
                                   ? "발자국"
@@ -1163,7 +1182,7 @@ export default function FieldMission({
                                         ? "귀환 지점"
                                         : tile === "wall"
                                           ? "붕괴된 통로"
-                                          : "수색 가능 구역"
+                                          : "수색 가능 구역")
                         }
                       >
                         {visible&&tile!=='wall'&&tile!=='exit'&&<PixelFoliage variant={((i%width)*7+Math.floor(i/width)*11+(field.sortie??0))%5}/>}
@@ -1172,13 +1191,13 @@ export default function FieldMission({
                         ) : tile === "wall" ? (
                           <span className="v33-route-block" />
                         ) : tile === "animal" ? (
-                          <span className="v33-route-object v33-signal v91-route-animal" data-arrived={arrival!==undefined}
+                          <span key={lastWildlifeStep?.tick} className="v33-route-object v33-signal v91-route-animal" data-arrived={arrival!==undefined}
                             style={arrival===undefined?undefined:{'--wildlife-x':`${(arrival%width-i%width)*cellSize}px`,'--wildlife-y':`${(Math.floor(arrival/width)-Math.floor(i/width))*cellSize}px`} as CSSProperties}>
                             <FieldPixelSprite src={animalSrc(field.wildlifeSpecies?.[i]??'rabbit')} label="포획 전 정체불명 생체 실루엣"/><small>생체</small>
                           </span>
                         ) : tile === "cache" ? (
-                          <span className="v33-route-object v33-cache">
-                            <img src="/assets/field/objects/supply-crate-field.webp" alt="보급 상자" draggable={false}/><small>보급</small>
+                          <span className="v33-route-object v33-cache ark-field-ground-object" data-supply-icon={!!supplyIcon}>
+                            <img src={supplyIcon?`/assets/items/${supplyIcon}.svg`:'/assets/field/objects/supply-crate-field.webp'} alt={site??'보급 상자'} draggable={false}/><small>{site??'보급'}</small>
                           </span>
                         ) : tile === "track" ? (
                           <PawPixel />
@@ -1191,8 +1210,8 @@ export default function FieldMission({
                             <img src="/assets/field/objects/extraction-gate.svg" alt="귀환 지점" draggable={false}/><small>귀환</small>
                           </span>
                         ) : tile === "signal" ? (
-                          <span className="v33-route-object">
-                            <img src="/assets/field/objects/record-fragment.svg" alt="기록 신호" draggable={false}/><small>기록</small>
+                          <span className="v33-route-object ark-field-landmark ark-field-ground-object" data-landmark={site}>
+                            {siteProp?<span className="ark-landmark-prop" data-prop={siteProp} aria-hidden="true"><i/><i/></span>:<img src="/assets/field/objects/record-fragment.svg" alt="기록 신호" draggable={false}/>}<small>{site??'기록'}</small>
                           </span>
                         ) : i === (field.origin ?? 14) ? (
                           <span className="v33-route-object">
@@ -1219,11 +1238,11 @@ export default function FieldMission({
                     );
                   })}
                   {field.threat && !field.combat && <span className="ark-moving-threat ark-step-threat" data-enemy="mutant" data-chasing={field.threat.mode==='closing'} role="img" aria-label={`접근 중인 ${mutantArchetype(field.threat.mutantVariant).name} MUTANT-${String(field.threat.mutantVariant??1).padStart(2,'0')}`} aria-hidden={!threatInSight} style={{left:`${(field.threat.position%width+.5)/width*100}%`,top:`${(Math.floor(field.threat.position/width)+.5)/height*100}%`,width:`${100/width}%`,height:`${100/height}%`,opacity:threatInSight?1:0}}><FieldPixelSprite src={mutantSprite(field.threat.mutantVariant)}/><small>{field.threat.mode==='closing'?'추격 중':`${mutantArchetype(field.threat.mutantVariant).name} 순찰`}</small></span>}
-                <span className="ark-world-ranger" data-pace={liveExpedition?motion.pace:pace} style={{
-                  left:`var(--live-ranger-x,${(cameraTarget%width+.5)/width*100}%)`,
-                  top:`var(--live-ranger-y,${(Math.floor(cameraTarget/width)+.85)/height*100}%)`,
+                <span className="ark-world-ranger" data-pace={activePace} style={{
+                  left:`${(cameraTarget%width+.5)/width*100}%`,
+                  top:`${(Math.floor(cameraTarget/width)+.85)/height*100}%`,
                 }}>
-                  <RangerSprite direction={liveExpedition?motion.facing:facing} walking={isMoving}/>
+                  <RangerSprite direction={facing} walking={isMoving}/>
                   {isMoving&&<i className="ark-footfall" aria-hidden="true"/>}
                 </span>
                 {signal&&(
@@ -1236,7 +1255,7 @@ export default function FieldMission({
                 {lootPulse&&<span key={`loot-${lootPulse.id}`} className="ark-field-pickup-fx" aria-hidden="true" style={{
                   left:`${(field.position%width+.5)/width*100}%`,
                   top:`${(Math.floor(field.position/width)+.5)/height*100}%`,
-                }}>✦</span>}
+                }}>{lootPulse.entries.filter(entry=>entry.delta>0&&fieldPickupIcon[entry.name]).slice(0,3).map((entry,index)=><img key={entry.name} alt="" style={{'--pickup-order':index} as CSSProperties} src={`/assets/items/${fieldPickupIcon[entry.name]}.svg`}/>)}</span>}
                 </div><span className="ark-field-atmosphere" aria-hidden="true"/>
                 {liveExpedition&&lightOn&&<span className="ark-field-motes" aria-hidden="true"><i/><i/><i/><i/></span>}
                 {liveExpedition&&threatSignal?.stage==='chase'&&<span className="ark-pursuit-edge" aria-hidden="true"/>}
@@ -1256,7 +1275,7 @@ export default function FieldMission({
                 {field.tutorialStep==='flashlight-result'&&<button className="ark-field-checkpoint" type="button" data-tour="field-light-result" onClick={()=>onTutorialStep?.('filter')}>밝아진 주변을 확인했습니다</button>}
                 {field.tutorialStep==='filter-result'&&<button className="ark-field-checkpoint" type="button" data-tour="field-filter-result" onClick={()=>onTutorialStep?.('spore-observe')}>바이오필터를 확인했습니다</button>}
                 </div>
-                {field.combat && <CombatPanel state={state} onAction={onCombat}/>}
+                {field.combat && <CombatPanel state={state} onAction={onCombat} playSound={playCombatSound}/>}
                 {eventReport&&<section className="v62-map-choice-mask" role="dialog" aria-modal="true" aria-label="현장 선택 결과">
                   <div className="v62-map-choice-card ark-field-event-result">
                     <h3>{eventReport.title}</h3>
@@ -1275,7 +1294,7 @@ export default function FieldMission({
                       })}
                       {!eventReport.effects.length&&<li>소모하거나 획득한 항목이 없습니다.</li>}
                     </ul>
-                    <button ref={fieldChoiceFirstButton} className="v10-primary" type="button" onClick={()=>setEventReport(null)}>결과 확인 · 탐사 계속</button>
+                    <button ref={fieldChoiceFirstButton} className="ark-event-continue" type="button" onClick={()=>setEventReport(null)}>결과 확인 · 탐사 계속 <ChevronRight size={14} aria-hidden="true"/></button>
                   </div>
                 </section>}
                 {field.choice && (
@@ -1297,9 +1316,15 @@ export default function FieldMission({
                         {field.choice.description}
                       </p>
                       <FieldEncounterArt src={encounterArt} kind={field.choice.kind}/>
-                      {event?<div className="v62-map-choice-actions ark-field-event-options">
-                        {event.options.map((option,index)=><button type="button" key={option.label} ref={index===0?fieldChoiceFirstButton:undefined} onClick={()=>resolveEncounter(index)}><strong>{option.label}</strong></button>)}
-                        <button type="button" className="ark-pass-event" onClick={()=>resolveEncounter('leave')}>{event.passLabel}</button>
+                      {event?<div className="v62-map-choice-actions ark-field-event-options" role="group" aria-label="현장 행동">
+                        {event.options.map((option,index)=>{
+                          const Icon=fieldChoiceIcons[option.motion]??Search;
+                          return <button type="button" key={option.label} ref={index===0?fieldChoiceFirstButton:undefined} onClick={()=>resolveEncounter(index)}>
+                            <span className="ark-event-option-icon"><Icon size={16} aria-hidden="true"/></span>
+                            <strong>{option.label}</strong><ChevronRight className="ark-event-option-arrow" size={12} aria-hidden="true"/>
+                          </button>;
+                        })}
+                        <button type="button" className="ark-pass-event" onClick={()=>resolveEncounter('leave')}><MoveRight size={14} aria-hidden="true"/><span>{event.passLabel}</span></button>
                       </div>:<>
                       <div className="v62-choice-caption">
                         다음 행동을 선택하면 탐사가 이어집니다.
@@ -1354,7 +1379,7 @@ export default function FieldMission({
                       ? "격리복 이동 중"
                       : field.choice
                         ? "⚠ 지도 중앙에서 행동을 선택하세요 · 선택 후 이동 재개"
-                        : liveExpedition?"WASD / 방향키 · Shift 달리기":"빛나는 인접 칸 클릭 / WASD·방향키로 이동"}
+                        : liveExpedition?"WASD / 방향키 · 한 칸씩 이동 · Shift 달리기":"빛나는 인접 칸 클릭 / WASD·방향키로 이동"}
                   </span>
                   <span>
                     이동 {field.steps} · 흔적 {field.clues} · 물자 {field.loot}

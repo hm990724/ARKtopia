@@ -146,7 +146,7 @@ export function securityAction(s:V10,action:SecurityAction,selectedCamera?:Camer
  if(!inc)return s;
  const a=n.animals.find(x=>x.id===inc.animalId&&x.alive);if(!a){sec.incident=null;return n}
  if(action==='talk'){
-  if(n.ap<1||n.power<6||n.eve<10)return s;n.ap--;n.power=cap(n.power-6);n.eve=cap(n.eve-2);
+  if(!lesson&&n.ap<1||n.power<6||n.eve<10)return s;if(!lesson)n.ap--;n.power=cap(n.power-6);n.eve=cap(n.eve-2);
   const success=a.bond>=30||a.awakened||a.stress<62;
   a.stress=cap(a.stress-(success?23:5));a.bond=cap(a.bond+4);inc.severity=cap(inc.severity-(success?31:8));
   trace(n,success?'음성 교감 성공':'음성 교감 불안정',success?`${a.name}가 목소리에 반응했습니다. ${securityPatterns[a.id].voice}`:`${a.name}가 응답하지 않습니다. 신호를 반복하면 더 불안정해질 수 있습니다.`,success?'good':'bad');

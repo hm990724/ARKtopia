@@ -82,13 +82,18 @@ assert.equal(data.fieldEvents.length,24);
 assert.equal(new Set(data.fieldEvents.map(event=>event.id)).size,24);
 assert.equal(new Set(data.fieldEvents.map(event=>event.passLabel)).size,24);
 assert.equal(new Set(data.fieldEvents.flatMap(event=>event.options.map(option=>option.motion))).size,20);
+assert.ok(data.fieldEvents.every(event=>[event.art,...event.options.map(option=>option.resultArt)].filter(Boolean)
+ .every(art=>!art.includes('/cinematics/origin-zero/'))),'free exploration uses environmental art');
 const supplies=structuredClone(expedition);
 supplies.stamina=60;supplies.field.pressure=50;supplies.field.noise=45;
 const stride=structuredClone(expedition);
 const strideCell=stride.field.position+1;
 stride.field.tiles[strideCell]='empty';
 const [quiet,walk,run]=['quiet','normal','fast'].map(pace=>g.moveField(stride,strideCell,pace));
-assert.ok(quiet.stamina>walk.stamina&&walk.stamina>run.stamina);
+assert.equal(quiet.stamina,expedition.stamina);
+assert.equal(walk.stamina,expedition.stamina);
+assert.equal(run.stamina,expedition.stamina-1);
+assert.deepEqual([quiet,walk,run].map(result=>result.field.staminaRemainder),[1,2,1]);
 assert.ok(quiet.field.pressure<walk.field.pressure&&walk.field.pressure<run.field.pressure);
 assert.ok(quiet.field.noise<walk.field.noise&&walk.field.noise<run.field.noise);
 const restored=g.consumeFieldSupply(supplies,'stimulant');
@@ -131,6 +136,22 @@ const looted=g.resolveFieldChoice(supplies,1,1);
 assert.equal(looted.parts,supplies.parts+2);
 assert.equal(g.leaveField(looted,'정상 귀환').lastFieldSummary.rewards.parts,2);
 assert.equal(g.leaveField(looted).lastFieldSummary.rewards.parts,0);
+for(const region of Object.keys(field.REGION_RULES)){
+ for(let sortie=0;sortie<8;sortie++){
+  const map=field.createField(10+sortie,region,sortie,false,3,true);
+  const width=field.fieldWidth(map);
+  const caches=map.tiles.flatMap((tile,i)=>tile==='cache'?[i]:[]);
+  const signals=map.tiles.flatMap((tile,i)=>tile==='signal'?[i]:[]);
+  const distance=(a,b)=>Math.abs(a%width-b%width)+Math.abs(Math.floor(a/width)-Math.floor(b/width));
+  assert.ok(caches.length>=3&&caches.length<=7,`${region} should limit caches, got ${caches.length}`);
+  assert.ok(signals.length>caches.length,`${region} should have more signals than caches, got ${signals.length}/${caches.length}`);
+  assert.ok(signals.some(i=>distance(i,map.origin)<=5),`${region} should have a signal near the entry`);
+  const sites=[...caches,...signals];
+  assert.ok(sites.every((a,i)=>sites.slice(i+1).every(b=>distance(a,b)>=3)),`${region} sites overlap`);
+ }
+}
+assert.equal(field.createField(1,'garden',0,true,1,true).tiles.filter(tile=>tile==='cache').length,1);
+console.log('PASS open routes have fewer caches, more landmarks, and spaced sites across every region');
 const wildlife=field.createField(6,'garden',0,false,1,true);
 wildlife.tiles.fill('wall');
 const w=field.fieldWidth(wildlife), cells=[3*w+5,3*w+6,4*w+5,4*w+6];
@@ -142,6 +163,29 @@ const steps=wildlife.wildlifeTrails[liveCell];
 assert.equal(wildlife.wildlifeSpecies[liveCell],'rabbit');
 assert.equal(steps.length,5);
 assert.ok(steps.every((step,i)=>step.next===(steps[i+1]?.cell??liveCell)));
+const roaming={...structuredClone(expedition),field:structuredClone(wildlife)};
+roaming.field.position=w+1;roaming.field.origin=0;
+roaming.field.threat=null;
+const walkingLoop=[w+1,w+2,2*w+2,2*w+1];
+walkingLoop.forEach(cell=>roaming.field.tiles[cell]='empty');
+let walked=roaming;
+for(let i=1;i<=40;i++){
+ const previous=walked.field.wildlifeIndex;
+ walked=g.moveField(walked,walkingLoop[i%4],'normal');
+ assert.notEqual(walked.field.wildlifeIndex,previous);
+}
+assert.equal(walked.stamina,roaming.stamina-20);
+assert.equal(walked.field.wildlifeTurn,roaming.field.wildlifeTurn+40);
+assert.equal(walked.field.wildlifeTrails[walked.field.wildlifeIndex].length,5);
+const nearbyLandmark=expedition.field.tiles.findIndex((tile,cell)=>tile==='signal'
+ && Math.abs(cell%expedition.field.width-expedition.field.position%expedition.field.width)
+ +Math.abs(Math.floor(cell/expedition.field.width)-Math.floor(expedition.field.position/expedition.field.width))<=5);
+assert.notEqual(nearbyLandmark,-1);
+const landmark=structuredClone(expedition);
+landmark.field.position=[nearbyLandmark-1,nearbyLandmark+1,nearbyLandmark-landmark.field.width,nearbyLandmark+landmark.field.width]
+ .find(cell=>field.adjacentField(cell,nearbyLandmark,landmark.field.width,landmark.field.tiles.length)&&landmark.field.tiles[cell]!=='wall');
+const visit=g.moveField(landmark,nearbyLandmark);
+assert.equal(visit.field.choice.eventId,data.fieldSiteEvent('signal',landmark.day,landmark.field.sortie??0,nearbyLandmark).id);
 console.log('PASS field event alternatives, one-use supplies, saved EVE assist and five connected wildlife tracks');
 
 // Autonomous spread from turn five, at 50% per eligible turn, at most one new cell.

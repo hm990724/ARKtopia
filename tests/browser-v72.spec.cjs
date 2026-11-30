@@ -8,13 +8,13 @@ test('ranger uses changing walk frames during real movement, then returns to idl
  let s=beginGame('medic','generator');s.day=5;s.tutorialStep=9;s=startRun(s,'garden',['flashlight']);
  await skipStory(page);await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
  await expect(page.locator('.ark-world-ranger .v72-ranger.is-idle')).toBeVisible();
- await page.evaluate(()=>{window.walkFrames=[];window.walkTimer=setInterval(()=>{const el=document.querySelector('.v72-ranger.is-walking>span');if(el)window.walkFrames.push(getComputedStyle(el).backgroundPositionX)},20)});
+ await page.evaluate(()=>{window.walkFrames=[];window.walkTimer=setInterval(()=>{const el=document.querySelector('.ark-world-ranger .v72-ranger.is-walking>span');if(el){const css=getComputedStyle(el);window.walkFrames.push({x:css.backgroundPositionX,name:css.animationName,duration:css.animationDuration,time:el.getAnimations()[0]?.currentTime});}},20)});
  const before=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).field.position,KEY);
  const target=await page.evaluate(key=>{const f=JSON.parse(localStorage.getItem(key)).field,w=f.width??7,p=f.position;return [p-w,p+1,p+w,p-1].find(i=>i>=0&&i<f.tiles.length&&Math.abs(i%w-p%w)+Math.abs(Math.floor(i/w)-Math.floor(p/w))===1&&f.tiles[i]==='empty')},KEY);
  expect(target).toBeDefined();
  await page.locator('.v33-route-cell').nth(target).click();
  await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).field.position,KEY)).not.toBe(before);
- const frames=await page.evaluate(()=>{clearInterval(window.walkTimer);return [...new Set(window.walkFrames)]});expect(frames.length).toBeGreaterThanOrEqual(2);
+ const frames=await page.evaluate(()=>{clearInterval(window.walkTimer);return window.walkFrames});expect(new Set(frames.map(frame=>frame.x)).size,JSON.stringify(frames)).toBeGreaterThanOrEqual(2);
  await expect(page.locator('.v72-ranger.is-walking')).toHaveCount(0);
  await expect(page.locator('.ark-world-ranger .v72-ranger.is-idle')).toBeVisible();
  await page.screenshot({path:'test-results/v72-field-walk.png',fullPage:true});

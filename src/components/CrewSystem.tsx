@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Radio,HeartPulse,Brain,ChevronRight,ShieldAlert,Lock,BookOpen} from 'lucide-react';
-import {CREW_IDS,CREW_PROFILES,CREW_LOSS_EFFECTS,type CrewId} from '@/lib/crew';
+import {CREW_IDS,CREW_PROFILES,CREW_LOSS_EFFECTS,medicGuidePending,type CrewId} from '@/lib/crew';
 import type {V10} from '@/lib/game-v10';
 import {staffCondition,staffStatusPortrait,staffDialogueArtworkCandidates,type PortraitMood} from '@/lib/character-art';
 import {cinematicArtworkCandidates} from '@/lib/cinematic-art';
@@ -104,20 +104,22 @@ export function CinematicScene({kind,onFinish}:{kind:CinematicKind;onFinish:()=>
   </div>
  </div>,document.body);
 }
-export function CrewRoster({state,onTalk,onTreat,onReplayArrival}:{state:V10;onSupport:(id:CrewId)=>void;onTalk:(id:CrewId)=>void;onTreat:(id:CrewId,kind:'medical'|'counsel')=>void;onReplayArrival?:(id:CrewId)=>void}){
+export function CrewRoster({state,onTalk,onTreat,onReplayArrival,onFinishMedicGuide}:{state:V10;onSupport:(id:CrewId)=>void;onTalk:(id:CrewId)=>void;onTreat:(id:CrewId,kind:'medical'|'counsel')=>void;onReplayArrival?:(id:CrewId)=>void;onFinishMedicGuide:()=>void}){
  const [selected,setSelected]=useState<CrewId|null>(null);
  const [rosterOpen,setRosterOpen]=useState(false);
  const crew=state.crew;
+ const training=medicGuidePending(state);
+ const expanded=rosterOpen||!!training;
  const selectedMember=crew?.members.find(m=>m.id===selected);
  const retired=crew?.retired??[];
  useEffect(()=>{if(!selected)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelected(null)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[selected]);
 
  return <section className="v45-roster" aria-label="본부 파견 인력과 일일 지원">
-  <div className="v45-roster-head"><span><Radio size={12}/> HQ / STAFF</span><b>{crew?.members.length??0} / 4</b><button className="v69-roster-toggle" type="button" aria-expanded={rosterOpen} aria-controls="v69-roster-content" onClick={()=>setRosterOpen(v=>!v)}>{rosterOpen?"직원 접기":"직원 펼치기"} <ChevronRight size={14}/></button></div>
-  <div id="v69-roster-content" className={"v69-roster-content "+(rosterOpen?"is-open":"")}>
-  <div className="v45-roster-grid">{CREW_IDS.map(id=>{const member=crew?.members.find(m=>m.id===id);const lost=retired.includes(id);return <button key={id} className={'v45-roster-item '+(member?'arrived':lost?'v49-retired':'locked')+(selected===id?' selected':'')} disabled={!member} type="button" onClick={()=>setSelected(v=>v===id?null:id)} aria-label={`${CREW_PROFILES[id].post} ${member?`직원 상세`: lost?'영구 처리 · 복귀 불가':'아직 미배치'}`}>
+  <div className="v45-roster-head"><span><Radio size={12}/> HQ / STAFF</span><b>{crew?.members.length??0} / 4</b><button className="v69-roster-toggle" type="button" aria-expanded={expanded} aria-controls="v69-roster-content" onClick={()=>setRosterOpen(v=>!v)}>{rosterOpen?"직원 접기":"직원 펼치기"} <ChevronRight size={14}/></button></div>
+  <div id="v69-roster-content" className={"v69-roster-content "+(expanded?"is-open":"")}>
+  <div className="v45-roster-grid">{CREW_IDS.map(id=>{const member=crew?.members.find(m=>m.id===id);const lost=retired.includes(id);return <button key={id} data-tour={training&&id==='rabbit'?'crew-medic':undefined} className={'v45-roster-item '+(member?'arrived':lost?'v49-retired':'locked')+(selected===id?' selected':'')} disabled={!member} type="button" onClick={()=>setSelected(v=>v===id?null:id)} aria-label={`${CREW_PROFILES[id].post} ${member?`직원 상세`: lost?'영구 처리 · 복귀 불가':'아직 미배치'}`}>
    {member?<StaffPortrait id={id} condition={staffCondition(member.mind)}/>:<span className="v45-portrait v45-portrait-empty"><Lock size={15}/></span>}
-   <span className="v60-staff-info"><b>{CREW_PROFILES[id].post}</b><small>{member?`정신력 ${member.mind} · ${member.mind<35?'위험':member.mind<62?'주의':'안정'}`:lost?'인격 신호 소실':'미배치'}</small>{member&&<span className="v60-staff-progress"><i style={{width:`${member.mind}%`}}/></span>}</span>
+   <span className="v60-staff-info"><b>{CREW_PROFILES[id].post}</b><small>{member?`정신력 ${member.mind} · ${member.mind<35?'위험':member.mind<62?'주의':'안정'}`:lost?'인격 신호 소실':'미배치'}</small>{member&&<><span className="v60-staff-progress"><i style={{width:`${member.mind}%`}}/></span><span className="v60-staff-progress ark-roster-bond" title={`신뢰 ${member.bond}%`}><i style={{width:`${member.bond}%`}}/></span></>}</span>
    {member&&<i className={member.mind<35?'v45-staff-danger':member.mind<62?'v45-staff-warning':'v45-staff-ok'}/>}
   </button>})}</div>
   {retired.length>0&&<div className="v49-roster-losses"><ShieldAlert size={14}/><span>시설 인력 공백 · {retired.map(id=>CREW_LOSS_EFFECTS[id].summary).join(' / ')}</span></div>}
@@ -129,10 +131,21 @@ export function CrewRoster({state,onTalk,onTreat,onReplayArrival}:{state:V10;onS
      <div className="v67-staff-content">
       <div className="v67-staff-heading"><div><span className="micro-label">HQ // PERSONNEL</span><h2 id="v67-staff-title">{CREW_PROFILES[selected].post}</h2><p>{CREW_PROFILES[selected].personality}</p></div><button className="v67-staff-close" type="button" aria-label="직원 정보 닫기" onClick={()=>setSelected(null)}>×</button></div>
       <div className="v67-staff-mind"><span>정신 안정도</span><strong>{selectedMember.mind}<small> / 100</small></strong><div className="v60-staff-progress"><i style={{width:`${selectedMember.mind}%`}}/></div></div>
-      <p className="v71-staff-trust">신뢰 {selectedMember.bond}% · {selectedMember.lastSpokenDay===state.day?'오늘 대화 완료':'대화 가능'}{(selectedMember.memoryStage??0)>0&&<><br/>{selectedMember.memoryStage===2?'자신의 보존 기록을 확인했다.':'설명할 수 없는 기억의 파편을 나눴다.'}</>}</p>
+      <div className="ark-staff-trust-meter"><span>신뢰</span><b>{selectedMember.bond}%</b><div className="v60-staff-progress"><i style={{width:selectedMember.bond+'%'}}/></div></div><p className="v71-staff-trust"> · {selectedMember.lastSpokenDay===state.day?'오늘 대화 완료':'대화 가능'}{(selectedMember.memoryStage??0)>0&&<><br/>{selectedMember.memoryStage===2?'자신의 보존 기록을 확인했다.':'설명할 수 없는 기억의 파편을 나눴다.'}</>}</p>
       {(state.originZero?.photos??0)>=10&&<div className="v69-staff-body-status"><span>복제 신체 안정도</span><strong>{selectedMember.stability??88}%</strong><div className="v60-staff-progress"><i style={{width:`${selectedMember.stability??88}%`,background:(selectedMember.stability??88)<35?'#e68da2':'#82c5c7'}}/></div><small>기억 잔향 {selectedMember.memoryEcho??0}% · 연결 보존 번호 {selectedMember.sourceSpecimenId??'기록 복구 중'}</small></div>}
       <div className="ark-staff-role"><p className="v67-staff-brief">{({rabbit:'응급처치와 회복을 돕습니다.',fox:'식량과 보급품을 추가로 확보합니다.',wolf:'야간 경계와 시설 방어를 지원합니다.',deer:'오염 관리와 기록 분석을 지원합니다.'} as Record<CrewId,string>)[selected]}</p></div>
       {selectedMember.mind<=28&&<div className="v45-roster-warning"><ShieldAlert size={13}/> 위험 상태 · 조속한 안정 조치가 필요합니다.</div>}
+      {training&&selected==='rabbit'&&<section className="ark-medic-guide" aria-label="EVE 의무관 안내">
+       <b>EVE · 의무관과 함께 일하기</b>
+       <dl>
+        <div><dt>대화</dt><dd>직원의 이야기를 듣고 신뢰를 쌓습니다. 신뢰가 높아지면 동행 지원의 부담이 줄어듭니다.</dd></div>
+        <div><dt>의료지원</dt><dd>직원의 정신 안정과 신체 안정을 회복하는 처치입니다. 행동력과 의약품이 필요합니다.</dd></div>
+        <div><dt>상담</dt><dd>직원이 불안할 때 정신력을 회복하고 신뢰를 쌓습니다. 행동력과 식량이 필요합니다.</dd></div>
+        <div><dt>탐사 동행</dt><dd>출동 준비에서 의무관을 동행시킬 수 있습니다. 교전 중 동행 지원을 요청하면 관리자 정신력을 회복합니다.</dd></div>
+       </dl>
+       <p>여기까지가 첫 실습입니다. 이제 상황을 보고 필요한 행동을 직접 선택하세요.</p>
+       <button type="button" className="v10-primary" onClick={()=>{setSelected(null);onFinishMedicGuide()}}>이제 직접 운영하기</button>
+      </section>}
       <div className="v67-staff-action-grid ark-staff-three-actions">
        <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||(selectedMember.lastSpokenDay!==state.day&&(state.ap<1||state.food<1))} onClick={()=>{setSelected(null);onTalk(selected)}}><BookOpen size={16}/> 대화</button>
        <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.medicine<1||selectedMember.lastCareDay===state.day} onClick={()=>{setSelected(null);onTreat(selected,'medical')}}><HeartPulse size={16}/> 의료지원</button>

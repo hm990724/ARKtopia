@@ -124,11 +124,11 @@
   max-height: max(226px,calc(100dvh - 265px));
 }
 .v71-field.v33-expedition.ark-live-sortie .ark-world-viewport > .v33-route-map.v57-field-map {
-  transform: translate3d(var(--live-camera,var(--world-x),var(--world-y)),0);
-  transition: none;
+  transform: translate3d(var(--world-x),var(--world-y),0);
+  transition: transform var(--travel-ms) linear;
 }
 .ark-live-sortie .ark-world-ranger {
-  transition: none;
+  transition: left var(--travel-ms) linear, top var(--travel-ms) linear;
 }
 .v71-field.ark-live-sortie .ark-world-viewport .v33-route-map.v57-field-map .v33-route-cell:not([data-tour]):not(:focus-visible) {
   outline: none !important;
@@ -155,16 +155,63 @@
 /* Only the beam brightens the world once the switch feedback has settled. */
 .ark-world-viewport[data-light=true]:has(.ark-field-light-cue[data-on=true])::after { background: #ffe0a95c; }
 .ark-live-sortie .v33-land-wall::before {
-  inset: 4%;
-  border-radius: 3px;
-  background: linear-gradient(152deg,#566659 0%,#384a42 31%,#303b36 34%,#18232c 100%);
-  box-shadow: inset 0 6px #8da9804d,inset 0 -7px #0e171d,3px 5px 3px #040a0fa0;
+  inset: 4% 3% 6%;
+  border-radius: 1px;
+  background: repeating-linear-gradient(90deg,transparent 0 22%,#222a2d66 23% 24%),
+    linear-gradient(#68766b 0 6%,#414f49 7% 64%,#2a3838 65% 91%,#192326 92%);
+  box-shadow: inset 0 -6px #122021,0 6px 5px #040a0fa0;
   clip-path: none;
 }
 .ark-live-sortie .v33-land-wall[data-wall-sides*=n]::before { top: 0; }
 .ark-live-sortie .v33-land-wall[data-wall-sides*=e]::before { right: 0; }
 .ark-live-sortie .v33-land-wall[data-wall-sides*=s]::before { bottom: 0; }
 .ark-live-sortie .v33-land-wall[data-wall-sides*=w]::before { left: 0; }
+.v71-field .ark-world-viewport .ark-field-ground-object {
+  position: relative;
+  align-self: end;
+  margin-bottom: 13%;
+  isolation: isolate;
+}
+.ark-field-ground-object::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 125%;
+  height: 25%;
+  left: -12%;
+  bottom: 4%;
+  border-radius: 50%;
+  background: #091514d6;
+  box-shadow: 0 1px 8px 3px #0b1713b8;
+}
+.v71-field .ark-world-viewport .ark-field-ground-object img { filter: brightness(.84) saturate(.78) drop-shadow(1px 3px 1px #061012cb); }
+.v71-field .ark-world-viewport .ark-field-ground-object small {
+  position: absolute;
+  bottom: -12px;
+  opacity: 0;
+  transition: opacity .15s;
+  background: #131c20eb;
+}
+.v71-field .ark-world-viewport .v33-route-cell:is(:hover,:focus-visible,.v33-route-next,.v33-route-current) .ark-field-ground-object small { opacity: 1; }
+.ark-landmark-prop {
+  position: relative;
+  display: block;
+  width: clamp(20px,4vw,41px);
+  height: 25px;
+  background: linear-gradient(#627266 0 10%,#3a5048 11% 65%,#23352e 66% 85%,#15241f 86%);
+  box-shadow: inset 2px 0 #91a09553,inset -2px 0 #1c2a28,2px 4px 1px #0a1515d1;
+}
+.ark-landmark-prop i:first-child { position:absolute; inset:19% 16% 33%; border:2px solid #142823; background:#487d6f; }
+.ark-landmark-prop i:last-child { position:absolute; bottom:25%; left:24%; width:2px; height:2px; background:#d5e2a7; box-shadow:5px 0 #82b9a5,10px 0 #d9af6a; }
+.ark-landmark-prop[data-prop=radio] { height:19px; transform:rotate(-8deg); }
+.ark-landmark-prop[data-prop=radio]::after { content:""; position:absolute; top:-10px; left:6px; width:2px; height:12px; background:#788e79; transform:rotate(-27deg); }
+.ark-landmark-prop[data-prop=ledger] { height:17px; width:25px; background:#877760; transform:rotate(14deg); }
+.ark-landmark-prop[data-prop=ledger] i:first-child { background:repeating-linear-gradient(#b7a082 0 2px,#867058 2px 3px); border:0; inset:12% 10% 24%; }
+.ark-landmark-prop[data-prop=pipe] { height:13px; transform:rotate(-22deg); }
+.ark-landmark-prop[data-prop=pipe] i:first-child { inset:0 17%; background:#47645d; border-inline:3px solid #829481; }
+.ark-landmark-prop[data-prop=lamp] i:first-child { background:#d7b78b; box-shadow:0 0 7px #dbb078; }
+.ark-landmark-prop[data-prop=bell] { width:19px; height:21px; clip-path:polygon(26% 0,74% 0,90% 68%,100% 76%,100% 100%,0 100%,0 76%,10% 68%); background:linear-gradient(#a79973,#68644d 69%,#3d4032 71%); }
+.ark-landmark-prop[data-prop=bell] i { display:none; }
 .ark-live-sortie .ark-world-viewport:is([data-region=garden],[data-region=conservatory]) .v33-land-wall::before {
   background: linear-gradient(149deg,#657251a1,#292a22ac 68%,#121b1fe8),url(/assets/field/world_ground.png) 64% 33% / 320%;
   border: 1px solid #61766375;
@@ -236,4 +283,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ark-field-motes { display: none; }
   .ark-live-sortie :is(.ark-pursuit-edge,.ark-moving-threat .ark-field-pixel-sprite,.v91-route-animal .ark-field-pixel-sprite) { animation: none !important; }
+  .ark-live-sortie .ark-world-ranger { transition: none; }
 }

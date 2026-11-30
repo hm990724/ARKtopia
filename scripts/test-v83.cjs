@@ -18,7 +18,7 @@ const all=new Set();
 for(const id of ids){
  const [canonical,legacy]=incidentArtworkCandidates(id);
  assert.match(canonical,/^\/assets\/cinematics\/origin-zero\/events\/EVT_\d\d_[a-z0-9_]+\.(?:png|webp)$/);
- assert.equal(canonical.endsWith('.png'),id==='medic_memory','keep the user-approved Rabbit memory scene path intact: '+id);
+ assert.equal(canonical.endsWith('.png'),['medic_memory','patrol_echo'].includes(id),'use the installed format for the canonical scene: '+id);
  assert.ok(fs.existsSync(path.join(__dirname,'../public',canonical)),'missing canonical incident art for '+id);
  assert.equal(legacy,`/assets/events/${findIncidentArt(id)}`);
  assert.ok(fs.existsSync(path.join(__dirname,'../public',legacy)),'missing legacy incident art for '+id);

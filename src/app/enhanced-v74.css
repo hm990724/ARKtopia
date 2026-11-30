@@ -555,6 +555,25 @@ h1,h2,h3,h4,.micro-label,.tile-head>b,.v74-actions-left strong{font-family:var(-
 .ark-battle-history{max-height:52px;overflow:auto;border-top:1px solid #403b4b;padding-top:4px}
 @media(max-width:700px){.ark-battle-shade .ark-battle{padding:6px!important;gap:4px!important;grid-template-rows:auto auto minmax(150px,1fr) auto auto auto auto auto!important}.ark-battle-shade .ark-battle-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;padding:0 2% 7px!important}.ark-battle-party .ark-battle-fighter{width:45%}.ark-battle-party .ark-battle-fighter .v72-ranger{height:min(28vh,205px)!important;width:min(20vw,100px)!important}.ark-battle-staff-sprite{height:min(23vh,175px)!important}.ark-battle-party[data-companions="2"] .ark-battle-staff-sprite:first-of-type{height:min(18vh,135px)!important}.ark-battle-party[data-companions="2"] .ark-battle-staff-sprite:last-of-type{height:min(20vh,150px)!important;left:26%}.ark-battle-foe .v74-enemy{width:min(50vw,380px)!important;height:min(52vh,360px)!important}.ark-battle-shade .ark-battle-deck{grid-template-columns:repeat(4,minmax(0,1fr))!important}.ark-battle-shade .ark-battle-deck button{min-height:46px!important;gap:4px;padding:4px!important}.ark-battle-card-copy b{font-size:11px}.ark-battle-card-copy small{font-size:9px}.ark-battle-card-copy{padding-right:0}.ark-battle-key{display:none}.ark-battle-team .ark-combat-support-card{max-width:50%!important}.ark-battle-team .ark-combat-support-card figcaption{font-size:9px!important}}
 @media(max-height:640px){.ark-battle-shade .ark-battle{padding:5px!important;gap:3px!important}.ark-battle-shade .ark-battle-stage{min-height:130px!important}.ark-battle-secondary .ark-battle-gauge{padding:3px 6px}.ark-battle-observe{padding:4px 8px}.ark-battle-shade .ark-battle-deck button{min-height:42px!important}.ark-battle-team,.ark-battle-history{display:none!important}}
+.ark-battle-shade .ark-battle{grid-template-rows:auto auto auto minmax(120px,1fr)!important;grid-auto-rows:max-content}
+.ark-battle-hud,.ark-battle-readout{display:grid;gap:5px;min-width:0}
+.ark-battle-secondary{grid-template-columns:repeat(5,minmax(0,1fr))}
+.ark-battle-gauge[data-kind=eve]{--bar:#86d9e6}
+.ark-battle-gauge[data-kind=eve][data-critical=true]{--bar:#ef5968}
+.ark-battle-stagger{padding:2px 6px;border:1px solid #6d5c66;color:#dfcbd6;font-size:10px;white-space:nowrap}
+.ark-battle-stagger[data-active=true]{border-color:#e3b36c;background:#513a2a;color:#ffe3b2}
+.ark-battle-action-cost{justify-self:end;color:#bcb3c6;font:11px monospace}
+@media(max-width:700px){
+ .ark-battle-secondary .ark-battle-gauge{padding:3px 5px}
+ .ark-battle-secondary .ark-battle-gauge>div:first-child{display:grid;gap:1px}
+ .ark-battle-secondary .ark-battle-gauge b{font-size:12px}
+ .ark-battle-hud .ark-combat-team .ark-combat-support-card{max-width:none!important}
+}
+@media(max-height:640px){
+ .ark-battle-shade .ark-battle-stage{min-height:0!important}
+ .ark-battle-hud .ark-combat-team .ark-combat-support-card{height:26px!important}
+ .ark-battle-hud .ark-combat-team .ark-combat-support-card img{width:20px!important;height:20px!important}
+}
 .ark-battle-intro-shade{place-items:stretch!important;padding:0!important;background:#04060a!important;backdrop-filter:none!important}
 .ark-battle-intro-shade .ark-battle-intro{position:relative!important;isolation:isolate;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;overflow:hidden!important;box-sizing:border-box!important;padding:0!important;display:block!important;border:0!important;background:#080a10!important;box-shadow:none!important;animation:none!important}
 .ark-battle-intro-shade .ark-battle-intro:after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(180deg,#070810bd 0%,transparent 24%,#080a1020 56%,#070910ed 100%),linear-gradient(90deg,#07091077,transparent 56%)}
@@ -567,6 +586,12 @@ h1,h2,h3,h4,.micro-label,.tile-head>b,.v74-actions-left strong{font-family:var(-
 .ark-battle-intro>button:last-child:not(:first-of-type){right:clamp(230px,24vw,340px)!important;border-color:#776779!important;background:#191923!important}
 
 /* Impact reads clearly while keeping combat actors and field art live. */
+.ark-battle-atmosphere{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 85% 4%,#9d29494a,transparent 45%),radial-gradient(ellipse at 70% 91%,#b0476544,transparent 32%)}
+.ark-battle-atmosphere::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 18% 81%,#e0d6a3aa 0 1px,transparent 2px),radial-gradient(circle at 54% 61%,#cdd19a88 0 1px,transparent 2px),radial-gradient(circle at 72% 84%,#dfa5acaa 0 1px,transparent 2px),radial-gradient(circle at 93% 41%,#c5bf9c88 0 1px,transparent 2px);animation:ark-battle-spores 9s ease-in-out infinite alternate}
+.ark-battle-stage[data-flashlight=true] .ark-battle-atmosphere::after{content:"";position:absolute;inset:0;clip-path:polygon(29% 70%,76% 42%,88% 90%);background:linear-gradient(98deg,transparent 27%,#ffe3ab58 35%,#e8d69516 72%,transparent 89%)}
+.ark-battle-stage[data-hit=true][data-enemy-hit=false] .ark-battle-foe{animation:ark-battle-counter .48s ease-out}
+@keyframes ark-battle-spores{from{transform:translateY(7%);opacity:.32}to{transform:translateY(-12%);opacity:.87}}
+@keyframes ark-battle-counter{0%,100%{transform:translateX(0)}26%{transform:translateX(-18%) rotate(-4deg)}65%{transform:translateX(2%)}}
 .ark-battle-stage .ark-battle-hit-overlay{overflow:hidden}
 .ark-battle-stage .ark-battle-hit-overlay::before{content:"";position:absolute;inset:8% 18%;opacity:0;pointer-events:none;background:radial-gradient(circle at 72% 54%,#fff6 0 1px,transparent 2px),radial-gradient(circle at 67% 47%,#ff8c9c 0 2px,transparent 3px),radial-gradient(circle at 78% 44%,#ffe5c7 0 1px,transparent 2px),radial-gradient(circle at 74% 66%,#e84d72 0 2px,transparent 3px);filter:drop-shadow(0 0 5px #ff5575)}
 .ark-battle-stage[data-phase=impact][data-action=strike] .ark-battle-hit-overlay::before,.ark-battle-stage[data-phase=impact][data-action=pulse] .ark-battle-hit-overlay::before{animation:ark-battle-sparks .48s ease-out both}
@@ -592,7 +617,7 @@ h1,h2,h3,h4,.micro-label,.tile-head>b,.v74-actions-left strong{font-family:var(-
 @keyframes ark-battle-ring{0%{opacity:0;transform:scale(.25)}22%{opacity:.95}100%{opacity:0;transform:scale(1.25)}}
 @keyframes ark-battle-heal{0%,100%{filter:none}35%{filter:drop-shadow(0 0 20px #9ce7bc);transform:translateY(-3%)}}
 @keyframes ark-battle-support{0%,100%{transform:translateY(0)}35%{transform:translateY(-8%) scale(1.04);filter:brightness(1.35) drop-shadow(0 0 8px #8addb9)}}
-@media(prefers-reduced-motion:reduce){.ark-battle-stage .ark-battle-hit-overlay::before,.ark-battle-stage .ark-battle-hit-overlay::after{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.ark-battle-atmosphere::before,.ark-battle-stage .ark-battle-hit-overlay::before,.ark-battle-stage .ark-battle-hit-overlay::after{animation:none!important}}
 /* Circular player-centered flashlight. Overrides the old directional cone. */
 .v71-field.v33-expedition .v33-route-map.v57-field-map.ark-directional-light::after{background:radial-gradient(circle at var(--v57-light-x,50%) var(--v57-light-y,50%),#d9f3e51c 0%,#d9f3e50d 10%,transparent 17%),radial-gradient(circle at var(--v57-light-x,50%) var(--v57-light-y,50%),transparent 0 11%,#03060c24 17%,#03060c72 27%,#03060cc9 43%,#02040bef 68%)!important;transition:background .2s ease-out!important}
 
@@ -778,8 +803,7 @@ h1,h2,h3,h4,.micro-label,.tile-head>b,.v74-actions-left strong{font-family:var(-
 
 .ark-world-ranger{position:absolute;width:calc(90% / var(--field-columns));aspect-ratio:1;transform:translate(-50%,-98%);z-index:15;pointer-events:none;transition:left var(--travel-ms) linear,top var(--travel-ms) linear}
 .ark-world-ranger>.v72-ranger{width:100%;transform:none}
-.ark-world-ranger[data-pace=fast] .v72-ranger.is-walking>span{animation-duration:.28s}
-.ark-world-ranger[data-pace=quiet] .v72-ranger.is-walking>span{animation-duration:.58s}
+.ark-world-ranger .v72-ranger.is-walking>span{animation-duration:var(--travel-ms)}
 .ark-footfall{position:absolute;left:43%;bottom:1%;width:15%;height:11%;background:#d9cdb066;box-shadow:-7px 2px #d9cdb046,7px -2px #d9cdb037;animation:ark-footfall .3s steps(3,end) infinite}
 .ark-field-echo-fx,.ark-field-pickup-fx{position:absolute;z-index:14;pointer-events:none;transform:translate(-50%,-50%)}
 .ark-field-echo-fx{aspect-ratio:1;color:#77efd4}
@@ -894,6 +918,16 @@ h1,h2,h3,h4,.micro-label,.tile-head>b,.v74-actions-left strong{font-family:var(-
   object-fit: contain;
   filter: drop-shadow(0 12px 14px #090b10bd);
 }
+.ark-capture-specimen .ark-capture-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: none;
+}
+.ark-capture-specimen:has(.ark-capture-photo.is-ready) > img:not(.ark-capture-photo) {
+  opacity: 0;
+}
 .ark-capture-brief {
   align-self: start;
   padding: .75rem .9rem;
@@ -999,7 +1033,94 @@ h1,h2,h3,h4,.micro-label,.tile-head>b,.v74-actions-left strong{font-family:var(-
   max-height: calc(100% - 8px);
   overflow: auto;
 }
-.ark-field-event-options button.ark-pass-event { min-height: 40px; }
+.v62-map-choice-actions.ark-field-event-options {
+  grid-template-columns: minmax(0,1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+.v62-map-choice-actions.ark-field-event-options > button {
+  display: grid;
+  grid-template-columns: 29px minmax(0,1fr) 14px;
+  align-items: center;
+  justify-content: stretch;
+  gap: 9px;
+  min-height: 43px;
+  padding: 6px 11px;
+  border: 1px solid #506960;
+  border-radius: 5px;
+  background: #202d2e;
+}
+.ark-field-event-options .ark-event-option-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #526f66;
+  border-radius: 4px;
+  background: #192324;
+  color: #b4decb;
+}
+.v62-map-choice-actions.ark-field-event-options > button strong {
+  font-size: clamp(12px,1.25vw,14px);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.ark-event-option-arrow { color: #a9c9bb; }
+.v62-map-choice-actions.ark-field-event-options > button.ark-pass-event {
+  grid-template-columns: auto minmax(0,1fr);
+  justify-self: flex-end;
+  gap: 7px;
+  min-height: 38px;
+  padding-inline: 10px;
+  border-color: transparent;
+  background: transparent;
+  color: #d0c4c9;
+  font-size: 12px;
+}
+.v62-map-choice-actions.ark-field-event-options > button:hover,
+.v62-map-choice-actions.ark-field-event-options > button:focus-visible {
+  border-color: #abdbca;
+  background: #2c413d;
+  outline: none;
+  box-shadow: none;
+  transform: none;
+}
+.v62-map-choice-actions.ark-field-event-options > button:focus-visible,
+.ark-field-event-result .ark-event-continue:focus-visible {
+  outline: 2px solid #ffe0a5;
+  outline-offset: 0;
+}
+.ark-field-event-result .ark-event-continue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 41px;
+  padding: 8px 11px;
+  border: 1px solid #76a796;
+  border-radius: 5px;
+  background: #29473e;
+  color: #f2fff6;
+  font-weight: 700;
+}
+.ark-field-event-result .ark-event-continue:hover { background: #385c51; }
+.v71-field .ark-world-viewport .v33-cache[data-supply-icon=true] > img {
+  width: clamp(21px,3vw,36px);
+  height: clamp(21px,3vw,36px);
+  object-fit: contain;
+}
+@media (min-width:641px){
+  .v33-expedition .v33-map-frame > .v62-map-choice-mask .v62-map-choice-card:has(.ark-field-event-options) { max-height: 96%; padding: 15px 19px; }
+  .v62-map-choice-card:has(.ark-field-event-options) .ark-field-event-art { height: clamp(82px,15vh,140px); }
+}
+@media (max-width:640px){
+  .v62-map-choice-card:has(.ark-field-event-options) { padding: 8px; }
+  .v62-map-choice-card:has(.ark-field-event-options) .ark-field-event-art { height: 56px; }
+  .v62-map-choice-actions.ark-field-event-options { gap: 3px; margin-top: 5px; }
+  .v62-map-choice-actions.ark-field-event-options > button { min-height: 37px; padding-block: 4px; }
+  .v62-map-choice-actions.ark-field-event-options > button.ark-pass-event { min-height: 34px; }
+}
 .v71-field.v33-is-hunt .v33-map-frame > .ark-action-count {
   display: grid;
   grid-template-columns: 1fr auto;

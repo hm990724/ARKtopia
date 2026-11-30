@@ -36,12 +36,14 @@ export function transitBand(tile:Tile,t:number,seed:number){const base=tile==='r
 export function driveFrame(d:{elapsed:number;stability:number;contamination:number},dt:number,hit?:'wall'|'spore'){
  return {...d,elapsed:d.elapsed+dt,stability:clamp(d.stability-(hit==='wall'?15:hit==='spore'?6:0)),contamination:clamp(d.contamination+(hit==='spore'?12:0))};
 }
-export default function TransportMission({seed,animal,room,initialContamination,onCancel,onFinish,chance,guided=false}:{seed:number;animal:string;room:string;initialContamination:number;onCancel:()=>void;onFinish:(quality:number)=>void;chance:(quality:number)=>number;guided?:boolean}){
- const hazards=useRef<Obstacle[]>(MINIMUM.map((h,i)=>({...h,gap:guided?(.35+((i*17+seed%23)%30)/100):Math.max(.25,Math.min(.75,h.gap+(((seed+i*19)%9)-4)/100)),aperture:guided&&h.kind==='gate'?42:28})));
- const arena=useRef<HTMLDivElement>(null),player=useRef<Point>({x:16,y:50}),finished=useRef(false);
+export default function TransportMission({seed,animal,room,initialContamination,onCancel,onFinish,chance,guided=false,difficulty=1}:{seed:number;animal:string;room:string;initialContamination:number;onCancel:()=>void;onFinish:(quality:number)=>void;chance:(quality:number)=>number;guided?:boolean;difficulty?:1|2|3}){
+ const routeSpeed=guided?COURSE_SPEED:COURSE_SPEED+3*(difficulty-1);
+ const duration=guided?18.2:18.2-(difficulty-1)*.3;
+ const hazards=useRef<Obstacle[]>([...MINIMUM,...(!guided&&difficulty>1?[{id:5,kind:'gate' as const,x:468,gap:.43,aperture:22,passed:false,hit:false}]:[]),...(!guided&&difficulty>2?[{id:6,kind:'spore' as const,x:500,gap:.59,aperture:20,passed:false,hit:false}]:[])].map((h,i)=>({...h,gap:guided?(.35+((i*17+seed%23)%30)/100):Math.max(.22,Math.min(.78,h.gap+(((seed+i*19)%9)-4)/100)),aperture:guided?36:28-4*(difficulty-1)})));
+ const arena=useRef<HTMLDivElement>(null),player=useRef<Point>({x:16,y:50}),finished=useRef(false),steered=useRef(false);
  const [phase,setPhase]=useState<'route'|'report'>('route'),[running,setRunning]=useState(false),[started,setStarted]=useState(false),[pos,setPos]=useState<Point>({x:16,y:50}),[elapsed,setElapsed]=useState(0),[stability,setStability]=useState(100),[contamination,setContamination]=useState(Math.min(20,Math.floor(initialContamination/5))),[impact,setImpact]=useState(''),[passed,setPassed]=useState(0),[serviceUsed,setServiceUsed]=useState(false),[log,setLog]=useState('마우스를 움직여 캡슐을 조종하세요. 위아래 벽의 틈을 통과하고 포자 구름을 피하면 됩니다.');
  const state=useRef({elapsed:0,stability:100,contamination:Math.min(20,Math.floor(initialContamination/5))});
- function steer(clientX:number,clientY:number){const rect=arena.current?.getBoundingClientRect();if(!running||phase!=='route'||!rect)return;const point={x:Math.max(7,Math.min(91,(clientX-rect.left)/rect.width*100)),y:Math.max(10,Math.min(90,(clientY-rect.top)/rect.height*100))};player.current=point;setPos(point)}
+ function steer(clientX:number,clientY:number){const rect=arena.current?.getBoundingClientRect();if(!running||phase!=='route'||!rect)return;const point={x:Math.max(7,Math.min(91,(clientX-rect.left)/rect.width*100)),y:Math.max(10,Math.min(90,(clientY-rect.top)/rect.height*100))};steered.current=true;player.current=point;setPos(point)}
  useEffect(()=>{
  if(!running||phase!=='route')return;
  let last=performance.now();
@@ -51,19 +53,21 @@ export default function TransportMission({seed,animal,room,initialContamination,
  const timer=window.setInterval(()=>{
   const now=performance.now(),dt=Math.min(.08,(now-last)/1000);
   last=now;
+  if(guided&&!steered.current)return;
   const before=state.current;
+  if(guided&&before.elapsed===0)setLog('조종 입력 확인 · 벽 사이의 틈을 향해 움직이세요.');
   let next=driveFrame(before,dt);
   const currentPlayer=player.current;
   let crossed=0;
   let message='';
   for(const hazard of hazards.current){
-   const from=hazard.x-before.elapsed*COURSE_SPEED-previousPlayer.x;
-   const to=hazard.x-next.elapsed*COURSE_SPEED-currentPlayer.x;
+   const from=hazard.x-before.elapsed*routeSpeed-previousPlayer.x;
+   const to=hazard.x-next.elapsed*routeSpeed-currentPlayer.x;
    const closest=from===to?1:Math.max(0,Math.min(1,from/(from-to)));
    const distanceX=from+(to-from)*closest;
    const distanceY=previousPlayer.y+(currentPlayer.y-previousPlayer.y)*closest-hazard.gap*100;
    const collision=hazard.kind==='gate'
-    ? Math.abs(distanceX)<4.2&&Math.abs(distanceY)>hazard.aperture/2
+    ? Math.abs(distanceX)<4.2&&Math.abs(distanceY)>hazard.aperture/2-2
     : Math.abs(distanceX)<4.2&&Math.hypot(distanceX*.55,distanceY)<10;
    if(collision&&!hazard.hit){
     hazard.hit=true;
@@ -84,29 +88,29 @@ export default function TransportMission({seed,animal,room,initialContamination,
    window.clearTimeout(impactTimer);
    impactTimer=window.setTimeout(()=>setImpact(''),1250);
   }else if(crossed){setLog('장애물 통과 · 다음 틈을 확인하세요.');}
-  if(next.elapsed>=18.2||next.stability<=0){
+  if(next.elapsed>=duration||next.stability<=0){
    window.clearInterval(timer);
    setPhase('report');
    setLog(next.stability<=0?'캡슐 안정 한계 도달 · 비상 이송으로 전환합니다.':'도킹 신호 도착 · 이송 경로를 통과했습니다.');
   }
  },33);
- const keyDown=(e:KeyboardEvent)=>{const dirs:{[key:string]:[number,number]}={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};const v=dirs[e.key];if(!v)return;e.preventDefault();const p={x:Math.max(7,Math.min(91,player.current.x+v[0]*3)),y:Math.max(10,Math.min(90,player.current.y+v[1]*5))};player.current=p;setPos(p)};
+ const keyDown=(e:KeyboardEvent)=>{const dirs:{[key:string]:[number,number]}={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};const v=dirs[e.key];if(!v)return;e.preventDefault();const p={x:Math.max(7,Math.min(91,player.current.x+v[0]*3)),y:Math.max(10,Math.min(90,player.current.y+v[1]*5))};steered.current=true;player.current=p;setPos(p)};
  window.addEventListener('keydown',keyDown);return()=>{window.clearInterval(timer);window.clearTimeout(impactTimer);window.removeEventListener('keydown',keyDown)};
- },[phase,running]);
+ },[phase,running,routeSpeed,duration,guided]);
  const transit:Transit={position:0,stability,contamination,power:20,steps:passed,visited:[],log,emergency:stability<=0},q=transportQuality(transit);
  const stabilize=()=>{if(serviceUsed||phase!=='route'||state.current.elapsed<1.5)return;setServiceUsed(true);const prev=state.current,next={...prev,stability:clamp(prev.stability+15),contamination:clamp(prev.contamination-15)};state.current=next;setStability(next.stability);setContamination(next.contamination);setLog('비상 완충 작동 · 안정도 회복 · 오염 일부 차단');};
  return <section className="ark-transport ark-transport-dodge" data-instability={stability<=55?'high':stability<=75?'warning':'stable'} aria-label="격리 이송 작전">
   <header className="ark-transport-head"><div><small>ARK / CONTAINMENT TRANSIT</small><h3>{animal} · {room} 이송</h3></div>{phase==='route'&&<div className="ark-transport-head-actions"><button type="button" onClick={()=>started?setRunning(v=>!v):onCancel()}>{started?running?'일시정지':'재개':'취소'}</button></div>}</header>
-  <div className="ark-transport-vitals">{[['개체 안정도',stability,100],['오염도',contamination,100],['통과 장애물',passed,hazards.current.length],['도킹 진행',Math.min(100,Math.round(elapsed/18.2*100)),100]].map(([label,value,max])=><div key={String(label)} data-vital={String(label)}><small>{label}</small><b>{label==='통과 장애물'?`${value}/${max}`:`${value}${label==='도킹 진행'?'%':'/100'}`}</b><meter min={0} max={Number(max)} value={Number(value)}/></div>)}</div>
+  <div className="ark-transport-vitals">{[['개체 안정도',stability,100],['오염도',contamination,100],['통과 장애물',passed,hazards.current.length],['도킹 진행',Math.min(100,Math.round(elapsed/duration*100)),100]].map(([label,value,max])=><div key={String(label)} data-vital={String(label)}><small>{label}</small><b>{label==='통과 장애물'?`${value}/${max}`:`${value}${label==='도킹 진행'?'%':'/100'}`}</b><meter min={0} max={Number(max)} value={Number(value)}/></div>)}</div>
   {phase==='route'?<><p><b>조종:</b> 마우스를 움직여 캡슐을 좌우·상하로 피하세요. 방향키/WASD도 사용할 수 있습니다. 벽에 부딪히면 안정도가 크게 떨어지고, 포자에 닿으면 오염이 오릅니다.</p>
    {guided&&<aside className="ark-transit-tutorial" role="status"><b>EVE · 첫 격리 이송 실습</b><span>화면 안에서 마우스를 움직여 캡슐을 옮기세요. 위아래 벽 사이의 열린 틈을 지나고 보라색 포자 구름은 피하면 됩니다. 충돌하면 피해가 바로 표시됩니다.</span></aside>}
    <div className="ark-transit-arena-wrap"><div className="ark-transit-arena" ref={arena} onPointerMove={e=>steer(e.clientX,e.clientY)} onPointerDown={e=>steer(e.clientX,e.clientY)} role="application" aria-label="마우스로 캡슐을 조종해 격리 이송 장애물을 피하세요">
     <div className="ark-transit-lane-markings"/><div className="ark-transit-depth"/>
-    {hazards.current.map(h=>{const x=h.x-elapsed*COURSE_SPEED;if(x < -12 || x>115)return null;return h.kind==='gate'?<div key={h.id} className="ark-transit-gate" style={{left:`${x}%`,'--gap-top':`${Math.max(8,h.gap*100-h.aperture/2)}%`,'--gap-bottom':`${Math.min(92,h.gap*100+h.aperture/2)}%`} as CSSProperties} aria-label="위아래 벽 장애물"><i/><b/><span>통과 틈</span></div>:<div key={h.id} className="ark-transit-spore" style={{left:`${x}%`,top:`${h.gap*100}%`}} aria-label="포자 구름">✺</div>})}
+    {hazards.current.map(h=>{const x=h.x-elapsed*routeSpeed;if(x < -12 || x>115)return null;return h.kind==='gate'?<div key={h.id} className="ark-transit-gate" style={{left:`${x}%`,'--gap-top':`${Math.max(8,h.gap*100-h.aperture/2)}%`,'--gap-bottom':`${Math.min(92,h.gap*100+h.aperture/2)}%`} as CSSProperties} aria-label="위아래 벽 장애물"><i/><b/><span>통과 틈</span></div>:<div key={h.id} className="ark-transit-spore" style={{left:`${x}%`,top:`${h.gap*100}%`}} aria-label="포자 구름">✺</div>})}
     <div className="ark-transit-player" style={{left:`${pos.x}%`,top:`${pos.y}%`}}><CapsulePod/></div><div className="ark-transit-dock-line"><span>격리실 도킹 베이</span></div>
-    {!running&&<div className="ark-transit-start"><CapsulePod small/><b>{started?'이송 일시정지':'격리 이송 대기'}</b><span>마우스 또는 방향키로 캡슐을 움직이고 벽 틈을 통과하세요.</span><button type="button" onClick={()=>{setStarted(true);setRunning(true);setLog('이송 중 · 벽 사이의 열린 틈으로 캡슐을 이동하세요.')}}>{started?'이송 재개':'이송 시작'} →</button></div>}
+    {!running&&<div className="ark-transit-start"><CapsulePod small/><b>{started?'이송 일시정지':'격리 이송 대기'}</b><span>마우스 또는 방향키로 캡슐을 움직이고 벽 틈을 통과하세요.</span><button type="button" data-tour={guided&&!started?'transit-start':undefined} onClick={()=>{setStarted(true);setRunning(true);setLog(guided?'조종 입력 대기 · 마우스나 방향키로 캡슐을 움직이면 이송이 시작됩니다.':'이송 중 · 벽 사이의 열린 틈으로 캡슐을 이동하세요.')}}>{started?'이송 재개':'이송 시작'} →</button></div>}
     {impact&&<div className="ark-transit-impact" role="alert">{impact}</div>}
-   </div><div className="ark-transit-arena-foot"><span>← → ↑ ↓ / WASD</span><span>통과 {passed} · 남은 경로 {Math.max(0,18.2-elapsed).toFixed(0)}초</span></div></div>
+   </div><div className="ark-transit-arena-foot"><span>← → ↑ ↓ / WASD</span><span>통과 {passed} · 남은 경로 {Math.max(0,duration-elapsed).toFixed(0)}초</span></div></div>
    <div className="ark-transport-log" role="status">{log}</div><button type="button" disabled={serviceUsed||elapsed<1.5||stability>=100&&contamination===0} onClick={stabilize}>{serviceUsed?'완충 장치 사용 완료':'비상 완충 · 1회'}</button><small>벽 충돌은 캡슐 안정도를 크게 떨어뜨립니다. 낮은 안정도는 최종 구조 판정에 반영됩니다.</small>
   </>:<><h4>{stability<=0?'비상 수동 이송 전환':'격리실 도킹 완료'}</h4><div className="ark-transport-score"><div>이송 품질 <b>{Math.round(q*100)}%</b></div><div>최종 구조 성공률 <b>{chance(q)}%</b></div></div><div className="ark-transport-log" role="status">{log}</div><button type="button" className="ark-transport-confirm" onClick={()=>{if(finished.current)return;finished.current=true;onFinish(q);}}>격리 이송 결과 확정</button></>}
  </section>

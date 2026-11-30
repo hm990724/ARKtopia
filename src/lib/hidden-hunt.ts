@@ -257,7 +257,8 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   const hasFreshObservation=!!current.lastSearch&&current.turn-current.lastSearch.turn<=3&&huntDistance(current.lastSearch.cell,current.position,size)<=3;
   const inScanZone=current.scanZone!==null&&current.scanZone!==undefined&&current.scanTurn!==undefined&&current.turn-current.scanTurn<=2&&((current.position%size>=half?1:0)+(Math.floor(current.position/size)>=half?2:0))===current.scanZone;
   const lured=current.objects.some(o=>o.kind!=='barrier'&&o.life>0&&huntDistance(o.cell,current.position,size)<=2);
-  const radius=action.aim===undefined||action.aim>=0.65?1:0;
+  const evasive=!current.tutorial&&['mutant','chimera','specter'].includes(current.species);
+  const radius=!evasive&&(action.aim===undefined||action.aim>=0.65)?1:0;
   // Exact coordinates in the internal state must not bypass the player's
   // evidence. A fresh listening sector, clue, lure, or trail is still needed
   // before a precise throw can capture a hidden specimen.
