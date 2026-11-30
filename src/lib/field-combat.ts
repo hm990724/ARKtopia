@@ -109,6 +109,9 @@ function resumeCapture(s:V10){
  if(!s.pending&&s.mind>0&&s.run&&s.run.integrity>0){s.capture=f.interruptedCapture;}
  f.interruptedCapture=null;
 }
+export function combatPulseCost(variant?:number):number{
+ return mutantArchetype(variant).ability==='eve-jam'?5:3;
+}
 export function combatBlock(s:V10,action:CombatAction):string|null{
  if(!s.run||!s.field?.combat||s.capture||s.phase!=='day')return '진행 중인 현장 전투가 없습니다.';
  const b=s.field.combat;
@@ -116,7 +119,7 @@ export function combatBlock(s:V10,action:CombatAction):string|null{
  if(b.lastStand)return action==='retreat'||action==='cancel-last-stand'?null:'경비관의 마지막 엄호를 확인한 뒤 철수하세요.';
  if(action==='intro-continue'||action==='cancel-last-stand')return '현재 선택할 수 없는 행동입니다.';
  if(action==='wolf-last-stand'&&!canWolfLastStand(s))return '배회형 MUTANT와 교전 2라운드 이후, 방호 35 이하, 생존 경비관 동행 시에만 선택 가능';
- const pulseCost=3+(mutantArchetype(b.mutantVariant).ability==='eve-jam'?2:0);
+ const pulseCost=combatPulseCost(b.mutantVariant);
  if(action==='pulse'&&(s.run.evePulseUsed||s.power<pulseCost))return s.run.evePulseUsed?'EVE 지원은 출동당 한 번입니다.':`전력 ${pulseCost} 필요 · EVE 신호 교란 중`;
  if(action==='heal'&&(!s.run.gear.includes('medkit')||s.run.medkitUsed||s.run.integrity>=100))return !s.run.gear.includes('medkit')?'응급 처치 키트를 가져오지 않았습니다.':s.run.medkitUsed?'출동 응급 키트를 이미 사용했습니다.':'방호가 충분합니다.';
  const crewIds=s.run?.companions??[s.run?.companion];const m=s.crew?.members.find(m=>crewIds.includes(m.id)&&m.mind>5);
@@ -147,7 +150,7 @@ export function resolveCombat(s:V10,action:CombatAction):V10{
  if(action==='guard'){shield=19;b.stagger=(b.intent==='lunge'||b.intent==='sweep')||b.stagger;message='방호 자세를 취했습니다.';}
  if(action==='cover'){shield=23;if(b.intent==='spray'||b.intent==='burst')b.stagger=true;message='장애물 뒤로 몸을 숨겼습니다.';}
  if(action==='heal'){run.integrity=cap(run.integrity+24);run.medkitUsed=true;shield=8;message='응급 키트로 방호 장비를 봉합했습니다. 방호 +24';}
- if(action==='pulse'){const pulseCost=3+(ability==='eve-jam'?2:0);hit=ability==='eve-jam'?6:10;shield=20;run.evePulseUsed=true;n.power-=pulseCost;message=`EVE 전자 펄스 · 전력 -${pulseCost} · 공격 차단${ability==='eve-jam'?' · MUTANT가 신호를 교란':''}`;}
+ if(action==='pulse'){const pulseCost=combatPulseCost(b.mutantVariant);hit=ability==='eve-jam'?6:10;shield=20;run.evePulseUsed=true;n.power-=pulseCost;message=`EVE 전자 펄스 · 전력 -${pulseCost} · 공격 차단${ability==='eve-jam'?' · MUTANT가 신호를 교란':''}`;}
  if(action==='support'){
   const ids=run.companions??[run.companion];const team=n.crew!.members.filter(m=>ids.includes(m.id)&&m.mind>5);team.forEach(m=>m.mind=cap(m.mind-(m.bond>=100?0:m.bond>=70?1:3)));run.supportUsed=true;shield=8;hit=8;
   if(team.some(m=>m.id==='wolf')){hit=14;message='보안관이 전면을 막고 핵을 제압합니다.';}

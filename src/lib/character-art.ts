@@ -130,7 +130,7 @@ function deerDialogueExpression(mood:PortraitMood,condition:StaffCondition,line:
  if(condition==='unstable')return 'unstable';
  if(/작별|안녕히|고생하셨|떠나|그리워|보고 싶|마지막|잃|돌아오지|눈물|슬프|헤어지|놓아주|이름을 지우지|이름이 사라지|지키지 못/.test(line))return 'crying';
  if(/거짓말|왜 그래|책임져|싫어요|분명히|화가|화났|그만하세요|그만해|틀렸|명령에 따르지|분노/.test(line))return 'angry';
- if(mood==='anxious'||/두려|불안|걱정|기억|모르겠|죄송|경고|위험|떨려|흔들/.test(line))return 'unstable';
+ if(mood==='anxious'||/두려|불안|걱정|모르겠|경고|위험|떨려|흔들/.test(line))return 'unstable';
  if(mood==='resolve'||mood==='smile'||/고마|괜찮|함께|곁에|안심|지켜|잘됐|희망|믿|해낼|좋아요|도와|약속/.test(line))return 'smile';
  return 'neutral';
 }

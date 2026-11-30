@@ -33,7 +33,7 @@ export function shareCrewMemory(s:V10,id:CrewId,roll=Math.random):{state:V10;lin
   m.stability=cap(Math.max(1,(m.stability??88)-8));
   lines=[{speaker:id,text:id==='rabbit'?'기록을 정리하다 보니 이 번호가 눈에 익어요. 제가 오래전부터 적어 온 것 같아요. 이상하지만, 천천히 확인해 보겠습니다.':id==='deer'?'담당자님, 번호와 제 기록이 나란히 적혀 있어요. 이게... 제 예전 이름과 이어지는 걸까요? 죄송해요, 잠깐만요. 차근차근 읽어 볼게요.':'기록을 정리하다 보니 이 번호가 눈에 익어요. 왜인지 모르겠지만, 제가 오래전부터 적어 온 것 같아요.',expression:'neutral'},
    {speaker:id,text:id==='deer'?'문장도 낯선데 어쩐지 익숙해요. 책 여백에 이런 기록이 더 있을까요? 언니들한테도 알려 주고 싶은데... 아, 제가 너무 신났죠?':'아니, 손이 떨려요. 제 글씨 같으면서도 낯설어요. 이 기억은 어디서 온 거죠?',expression:'anxious'},
-   {speaker:'EVE',text:`본부 이송 개체 ${key}. 이 직원의 뇌 보존 번호 ${key}. 두 기록이 일치합니다. 처음에는 본부의 접근 통제로 알지 못했어요. 확인한 뒤에도 당신들이 무너질까 봐 공개를 망설였습니다.`,expression:'critical'},
+   {speaker:'EVE',text:`본부 이송 개체 ${key}. 이 직원의 뇌 보존 번호 ${key}. 두 기록이 일치합니다. 당시 저는 복원 계획을 알고 있었지만, 이송 번호가 누구에게 이어지는지는 본부가 열람을 막았습니다. 개별 기록을 확인한 뒤에도 말씀드리기가 두려웠어요.`,expression:'critical'},
    {speaker:id,text:m.mind<35?criticalMemoryLine[id]:reactions[id],expression:m.mind<35?'critical':m.mind<62?'anxious':'resolve'},
    {speaker:'관리자',text:'그 기억이 네 선택을 대신할 수는 없어. 오늘부터 어떤 사람으로 살지는 네가 정해.',expression:'resolve'}];
   log(n,'직원 기억 회복 · '+CREW_PROFILES[id].post,`${key} 이송 기록과 뇌 보존 번호가 일치했다. ${reactions[id]}`,'mystery');

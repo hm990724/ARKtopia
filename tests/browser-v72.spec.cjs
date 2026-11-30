@@ -7,7 +7,7 @@ async function skipStory(page){await page.addLocatorHandler(page.locator('.v44-s
 test('ranger uses changing walk frames during real movement, then returns to idle',async({page})=>{
  let s=beginGame('medic','generator');s.day=5;s.tutorialStep=9;s=startRun(s,'garden',['flashlight']);
  await skipStory(page);await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
- await expect(page.locator('.v33-route-player .v72-ranger.is-idle')).toBeVisible();
+ await expect(page.locator('.ark-world-ranger .v72-ranger.is-idle')).toBeVisible();
  await page.evaluate(()=>{window.walkFrames=[];window.walkTimer=setInterval(()=>{const el=document.querySelector('.v72-ranger.is-walking>span');if(el)window.walkFrames.push(getComputedStyle(el).backgroundPositionX)},20)});
  const before=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).field.position,KEY);
  const target=await page.evaluate(key=>{const f=JSON.parse(localStorage.getItem(key)).field,w=f.width??7,p=f.position;return [p-w,p+1,p+w,p-1].find(i=>i>=0&&i<f.tiles.length&&Math.abs(i%w-p%w)+Math.abs(Math.floor(i/w)-Math.floor(p/w))===1&&f.tiles[i]==='empty')},KEY);
@@ -16,7 +16,7 @@ test('ranger uses changing walk frames during real movement, then returns to idl
  await expect.poll(()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).field.position,KEY)).not.toBe(before);
  const frames=await page.evaluate(()=>{clearInterval(window.walkTimer);return [...new Set(window.walkFrames)]});expect(frames.length).toBeGreaterThanOrEqual(2);
  await expect(page.locator('.v72-ranger.is-walking')).toHaveCount(0);
- await expect(page.locator('.v33-route-player .v72-ranger.is-idle')).toBeVisible();
+ await expect(page.locator('.ark-world-ranger .v72-ranger.is-idle')).toBeVisible();
  await page.screenshot({path:'test-results/v72-field-walk.png',fullPage:true});
 });
 test('critically unstable medic remains visibly critical in roster, detail modal and dialogue',async({page})=>{
@@ -27,7 +27,7 @@ test('critically unstable medic remains visibly critical in roster, detail modal
  await page.getByRole('button',{name:'의무관 직원 상세',exact:true}).click();
  await expect(page.locator('.v45-roster-item.arrived img')).toHaveAttribute('src','/assets/staff/rabbit/critical.png');
  await expect(page.locator('.v67-staff-modal img')).toHaveAttribute('src','/assets/staff/rabbit/critical.png');
- await page.getByRole('button',{name:/^대화\s/}).click();
+ await page.getByRole('button',{name:'대화',exact:true}).click();
  await expect(page.locator('.v44-story-eve-image img')).toHaveAttribute('src','/assets/staff/rabbit/critical.png');
  await expect(page.locator('.v44-story-eve-image img')).toHaveCount(1);
  await expect(page.locator('.v44-story-scene')).toHaveCSS('background-color','rgb(23, 20, 33)');
@@ -36,11 +36,11 @@ test('critically unstable medic remains visibly critical in roster, detail modal
 });
 test('archivist conversation transitions neutral, unstable, critical, then resolve on authored lines',async({page})=>{
  const {emptyArchive}=require('../src/lib/specimen-archive.ts');const s=beginGame('medic','generator');s.day=3;s.tutorialStep=9;s.onboardingSeen=['base-work'];s.ap=5;s.food=5;s.flags.humanTruth=true;s.originZero={...emptyOriginZero(),photos:10};s.archive=emptyArchive();recruitCrew(s,'deer','DR-001');Object.assign(s.crew.members[0],{bond:65,memoryStage:1});s.archive.entries['DR-001']={key:'DR-001',species:'deer',name:'deer',firstDay:1,lastDay:3,status:'transferred',captureMethod:'fixture',observedTraits:[],records:[],maxStress:0,maxMemory:0};
- await seed(page,s);await page.getByRole('button',{name:'서기관 직원 상세',exact:true}).click();await page.getByRole('button',{name:/^대화\s/}).click();
+ await seed(page,s);await page.getByRole('button',{name:'서기관 직원 상세',exact:true}).click();await page.getByRole('button',{name:'대화',exact:true}).click();
  const portrait=page.locator('.v44-story-eve-image');await expect(portrait).toHaveAttribute('data-mood','neutral');await expect(portrait.locator('img')).toHaveAttribute('src','/assets/staff/deer/netural.png');
  await page.getByRole('button',{name:'다음 대사'}).click();await expect(portrait).toHaveAttribute('data-mood','anxious');await expect(portrait.locator('img')).toHaveAttribute('src','/assets/staff/deer/unstable.png');
  await page.getByRole('button',{name:'다음 대사'}).click();await expect(portrait).toHaveAttribute('data-mood','critical');await expect(portrait.locator('img')).toHaveAttribute('src','/assets/characters/eve_critical.webp');
- await page.getByRole('button',{name:'다음 대사'}).click();await expect(portrait).toHaveAttribute('data-mood','critical');await expect(portrait.locator('img')).toHaveAttribute('src','/assets/staff/deer/critical.png');
+ await page.getByRole('button',{name:'다음 대사'}).click();await expect(portrait).toHaveAttribute('data-mood','resolve');await expect(portrait.locator('img')).toHaveAttribute('src','/assets/staff/deer/smile.png');
  await page.getByRole('button',{name:'다음 대사'}).click();await expect(portrait).toHaveAttribute('data-mood','resolve');await expect(portrait.locator('img')).toHaveAttribute('src','/assets/characters/protagonist_resolve.webp');
 });
 test('wolf guard neural collapse displays the dedicated transformation cinematic',async({page})=>{

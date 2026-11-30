@@ -2,7 +2,8 @@ const {test,expect}=require('@playwright/test');
 const fs=require('fs'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
 const {beginGame,startRun}=require('../src/lib/game-v10.ts');
-const {createCapture}=require('../src/lib/tactical-field.ts');
+const {createCapture,falseFieldSignal}=require('../src/lib/tactical-field.ts');
+const {fieldEventById}=require('../src/lib/field-events.ts');
 const KEY='last-enclosure-ark-v10';
 async function state(page){return page.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY)}
 async function seed(page,s){
@@ -24,31 +25,59 @@ test('recovered photos load, enlarge and close with Escape while early records s
  const s=beginGame('medic','generator');s.day=20;s.tutorialStep=9;s.originZero={...emptyOriginZero(),cat:'shelter',route:'shelter',firstPositiveDay:20,photos:9};
  await seed(page,s);await page.getByRole('button',{name:'분석실',exact:true}).click();
  await expect(page.locator('.v71-photo-open')).toHaveCount(9);await expect(page.locator('.oz-photo-grid .locked')).toHaveCount(3);
+ const photoThumbnails=page.locator('.v71-photo-open img');
+ await expect(photoThumbnails).toHaveCount(9);
+ await expect.poll(()=>photoThumbnails.evaluateAll(images=>images.every(img=>img.complete&&img.naturalWidth>0))).toBe(true);
  await page.getByRole('button',{name:'PHOTO 08 · 아버지와 딸 확대'}).click();
  await expect(page.locator('.v71-photo-dialog')).toBeVisible();
  await expect.poll(()=>page.locator('.v71-photo-dialog>img').evaluate(i=>i.complete&&i.naturalWidth>0)).toBe(true);
  await page.keyboard.press('Escape');await expect(page.locator('.v71-photo-dialog')).not.toBeVisible();
  await page.locator('.v71-story-archive summary').click();
+ for(const title of ['군사 공격과 격리 붕괴','무너진 도시']){
+  const still=page.getByRole('button',{name:title+' 장면 보기'}).getByRole('img',{name:title});
+  await expect.poll(()=>still.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+ }
  await expect(page.locator('.v71-story-grid')).not.toContainText('시리우스 시절의 연구 책임자');
  await page.screenshot({path:'test-results/browser-v71-archive.png',fullPage:true});
 });
 test('night wiring wrong test costs resources and solved topology changes saved settlement',async({page})=>{
  const fixture=JSON.parse(fs.readFileSync(require('path').join(__dirname,'fixtures/day003-ap0.json'),'utf8'));
- const {previewNight,nightCircuitSequence}=require('../src/lib/game-v10.ts');
+ const {previewNight}=require('../src/lib/game-v10.ts');
  await seed(page,fixture);await page.getByRole('button',{name:/야간 대응/}).last().click();
  await page.locator('.ark-night-circuit').click();
- const panel=page.locator('.ark-night-inline'),cells=panel.locator('.ark-night-terminal-grid button');
- const sequence=nightCircuitSequence((await state(page)).day);
- await cells.nth((sequence[0]+1)%4).click();
+ const panel=page.locator('.ark-night-wire-modal');
+ await panel.getByRole('button',{name:'노랑 선',exact:true}).click();
+ expect((await state(page)).nightCircuit).toBeUndefined();
+ await panel.getByRole('button',{name:'빨강 소켓',exact:true}).click();
  await expect.poll(async()=> (await state(page)).nightCircuit?.faults).toBe(1);
- for(const terminal of sequence)await cells.nth(terminal).click();
+ for(const color of ['파랑','빨강','초록','노랑']){
+  await panel.getByRole('button',{name:color+' 선',exact:true}).click();
+  await panel.getByRole('button',{name:color+' 소켓',exact:true}).click();
+ }
  await expect.poll(async()=> (await state(page)).nightCircuit?.completed).toBe(true);
+ await expect(panel.locator('.ark-wire-bridge path')).toHaveCount(4);
+ await panel.getByRole('button',{name:'야간 운영으로'}).click();
  const before=await state(page),expected=previewNight(before,'standby',{maintained:true});
  await page.getByRole('button',{name:/경비 중단/}).click();
  await page.getByRole('button',{name:'무방비로 다음 날'}).click();
  await expect.poll(async()=> (await state(page)).day).toBe(4);
  expect((await state(page)).power).toBe(expected.powerAfter-expected.facilityDispatch.spent);
  await page.reload();expect((await state(page)).ap).toBe(4);
+});
+test('manual power uses three lever pulls and settles its cost once',async({page})=>{
+ const s=beginGame('medic','generator');s.tutorialStep=9;s.encounters=1;s.day=6;s.power=35;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ await seed(page,s);await page.getByRole('button',{name:/수동 발전/}).click();
+ const task=page.getByRole('dialog',{name:'긴급 작업'});
+ const confirm=task.getByRole('button',{name:/전력 연결 · 결과 확인/});
+ await expect(confirm).toBeDisabled();
+ for(let i=0;i<3;i++)await task.getByRole('button',{name:'발전 레버 당기기'}).click();
+ expect((await state(page)).ap).toBe(s.ap);
+ await confirm.click();
+ await expect.poll(async()=> (await state(page)).ap).toBe(s.ap-1);
+ const result=await state(page);
+ expect(result.power).toBe(s.power+17);
+ expect(result.mind).toBe(s.mind-14);
 });
 test('voice identity requires actual waveform alignment and survives reload',async({page})=>{
  const voice=require('../src/lib/voice-breach.ts'),s=beginGame('medic','generator');s.day=8;s.tutorialStep=9;s.onboardingSeen=['first-sortie','field-map','cctv','night-shift','first-capture','base-work'];voice.scheduleVoiceBreach(s,0,0,.1);
@@ -66,11 +95,361 @@ test('voice identity requires actual waveform alignment and survives reload',asy
  await modal.getByRole('button',{name:/봉쇄한다/}).click();await modal.getByRole('button',{name:'봉쇄 확정'}).click();
  await expect.poll(async()=> (await state(page)).voice.correct).toBe(1);
 });
-test('tutorial facility mission routes to supplies even with zero AP',async({page})=>{
+test('tutorial facility mission routes to upgrades even with zero AP',async({page})=>{
  const s=beginGame('medic','generator');s.tutorialStep=7;s.ap=0;s.day=3;
- await seed(page,s);await page.locator('.echo-first-mission button').click();
- await expect(page.getByRole('heading',{name:'보급 · 전력 · 시설 정비'})).toBeVisible();
+ await seed(page,s);await page.getByRole('region',{name:'현재 임무'}).getByRole('button',{name:'임무 계속'}).click();
+ await expect(page.getByRole('heading',{name:'기지 강화 · 시설 복구'})).toBeVisible();
  expect((await state(page)).ap).toBe(0);
+});
+test('preflight shows and settles the selected gear cost once',async({page})=>{
+ const s=beginGame('medic','generator');
+ s.day=6;s.tutorialStep=9;s.power=67;s.filters=2;s.encounters=2;s.onboardingSeen=['first-sortie','field-map'];
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const cost=page.getByLabel('출동 전후 자원 비교');
+ await expect(cost).toContainText('67%→62%');
+ await page.getByRole('button',{name:/EVE 스캐너/}).click();
+ await expect(cost).toContainText('67%→59%');
+ await expect(cost).toContainText('2개→1개');
+ await page.getByRole('button',{name:/탐사 출동 · 중앙 외곽/}).click();
+ await expect.poll(async()=>{const current=await state(page);return [current.power,current.ap,current.filters]}).toEqual([59,s.ap-1,1]);
+});
+test('the containment shortcut respects the first pathology training lock',async({page})=>{
+ const {makeAnimal}=require('../src/lib/sim.ts');
+ const s=beginGame('medic','generator');
+ s.day=2;s.tutorialStep=5;s.animals=[makeAnimal('rabbit',1)];s.onboardingSeen=['first-care-route'];s.facilities.cctv=false;
+ await seed(page,s);
+ await page.getByRole('button',{name:'격리실',exact:true}).click();
+ await page.getByRole('button',{name:/격리실 A-01 생체 연결/}).click();
+ await expect(page.getByRole('region',{name:'개체 돌봄'})).toBeVisible();
+ await page.getByRole('button',{name:'공명 연구 열기'}).click();
+ await expect(page.getByRole('heading',{name:'격리실 · 보호 개체 관리'})).toBeVisible();
+ await expect(page.getByText('CCTV 이상 대응과 첫 흰 토끼의 병리검사 결과 정리를 마치면 공명이 열립니다.',{exact:true})).toBeVisible();
+});
+test('mobile combat keeps all actions available and previews the signal jamming cost',async({page})=>{
+ const {beginRoamingCombat,resolveCombat}=require('../src/lib/field-combat.ts');
+ await page.setViewportSize({width:390,height:844});
+ const s=beginGame('medic','generator');
+ s.day=6;s.tutorialStep=9;s.encounters=2;s.onboardingSeen=['first-sortie','field-map'];
+ const run=startRun(s,'garden',['flashlight']);
+ run.field.threat={kind:'mutant',mutantVariant:17,position:run.field.position,alert:70,mode:'closing'};
+ expect(beginRoamingCombat(run)).toBe(true);
+ const fight=resolveCombat(run,'intro-continue');
+ await seed(page,fight);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const tray=page.getByLabel('전투 행동');
+ await expect(tray.getByRole('button')).toHaveCount(7);
+ for(const button of await tray.getByRole('button').all())await expect(button).toBeInViewport({ratio:1});
+ await expect(tray.getByRole('button',{name:/EVE 펄스/})).toContainText('전력 −5');
+ await page.keyboard.press('5');
+ await expect.poll(async()=> (await state(page)).power).toBe(fight.power-5);
+});
+for(const width of [1280,390])test(`first field render explains movement before the player acts at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ let s=beginGame('medic','generator');s=startRun(s,'garden',['flashlight','filter']);s.tutorialStep=2;
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const lesson=page.locator('.v61-tour-overlay.is-field-guide .v61-tour-eve');
+ await expect(lesson).toBeVisible();await expect(lesson).toContainText('은밀');
+ await expect(lesson.getByRole('img',{name:'EVE'})).toBeVisible();
+ await expect(lesson).toContainText('선택해 보세요');
+ for(const [control,next] of [['field-pace-quiet','걷기'],['field-pace-walk','달리기'],['field-pace-run','생체 청음']]){
+  await page.locator(`[data-tour="${control}"]`).click();
+  await page.locator('[data-tour="field-move"]').click();
+  await expect(lesson).toContainText(next);
+ }
+});
+test('field map decodes the crate and the animated spore art',async({page})=>{
+ let s=beginGame('medic','generator');s.day=6;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const {position,width}=s.field;
+ s.field.tiles[position+1]='cache';s.field.tiles[position+width]='hazard';
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ for(const sprite of [page.locator('.v33-cache img').first(),page.locator('.ark-spore-sprite img').first()]){
+  await expect(sprite).toBeVisible();
+  await expect.poll(()=>sprite.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+ }
+ await expect(page.locator('.ark-spore-sprite i').first()).toHaveCSS('animation-name','ark-map-spore-rise');
+});
+test('roaming wildlife leaves steps 2–6 after its sixth move',async({page})=>{
+ let s=beginGame('medic','generator');s.day=6;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const f=s.field,w=f.width;
+ const loop=[w+1,w+2,w+3,w+4,2*w+4,2*w+3,2*w+2,2*w+1];
+ f.tiles.fill('wall');loop.forEach(cell=>f.tiles[cell]='empty');
+ f.position=4*w;f.origin=f.position;f.tiles[f.position]='empty';
+ f.wildlifeIndex=loop[0];f.tiles[loop[0]]='animal';f.wildlifeSpecies={[loop[0]]:'rabbit'};
+ f.discovered=loop;f.visited=[f.position];f.lightOff=false;f.lightSteps=4;
+ await page.clock.install();
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await expect(page.locator('.ark-world-viewport')).toBeVisible();
+ await page.clock.runFor(20000);
+ const tracks=page.locator('.ark-wildlife-footstep');
+ await expect(tracks).toHaveCount(5);
+ await expect(tracks.filter({hasText:'1'})).toHaveCount(1);
+ await page.clock.runFor(4000);
+ await expect(tracks).toHaveCount(5);
+ await expect(page.locator('.ark-wildlife-footstep[data-step="1"]')).toHaveCount(0);
+ await expect(page.locator('.ark-wildlife-footstep[data-step="6"]')).toHaveAttribute('aria-label',/방향/);
+ await expect(page.locator('.v91-route-animal[data-arrived=true]')).toHaveCSS('animation-name','ark-wildlife-step');
+ const snapshot=await state(page);
+ const position=snapshot.field.wildlifeIndex;
+ expect(snapshot.field.wildlifeTrails[position].map(step=>step.order)).toEqual([2,3,4,5,6]);
+ expect(position).not.toBe(loop[0]);
+});
+for(const [id,index,skip,motion,part,keyframe] of [
+ ['humming-relay',1,'중계기를 켜 둔 채 지나간다','power-cut',7,'field-switch-drop'],
+ ['spore-vent',0,'환기구와 거리를 두고 지나간다','shutter',1,'field-vent-close'],
+ ['fence-chime',0,'종에 닿지 않도록 철망을 돌아간다','chime',2,'field-bell-off'],
+ ['animal-bowl',0,'먹이통을 건드리지 않고 떠난다','rest',1,'field-rest-breath'],
+ ['empty-sleeve',0,'포장을 그대로 두고 지나간다','pry',1,'field-pry-lift'],
+ ['blank-monitor',1,'장치를 그대로 두고 나간다','screen-replay',1,'field-screen-cross'],
+ ['repeated-call',1,'대답하지 않고 자리를 뜬다','radio-reply',1,'field-radio-echo'],
+ ['repeated-call','leave','대답하지 않고 자리를 뜬다','step-away',null,'field-retreat-shadow'],
+])test(`field event ${id} plays the chosen action (${motion})`,async({page})=>{
+ let s=beginGame('medic','generator');s.day=6;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const encounter=fieldEventById(id);
+ s.field.choice={id,eventId:id,kind:encounter.kind,title:encounter.title,description:encounter.description,reward:0,danger:0};
+ s.field.pressure=40;
+ s.stamina=70;
+ if(id==='spore-vent')s.field.tiles[s.field.position]='hazard';
+ if(motion==='radio-reply')await page.addInitScript(()=>{Math.random=()=>0});
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const choice=page.getByRole('dialog',{name:encounter.title});
+ const art=choice.locator('.ark-event-frame');
+ await expect(art).toHaveAttribute('src',encounter.art);
+ await expect.poll(()=>art.evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+ await expect(choice.getByRole('button',{name:skip,exact:true})).toBeVisible();
+ const option=encounter.options[index];
+ await choice.getByRole('button',{name:option?.label??skip,exact:true}).click();
+ const report=page.getByRole('dialog',{name:'현장 선택 결과'});
+ const prop=report.locator(`[data-motion="${motion}"] .field-action-prop`);
+ const effect=part===null?prop:prop.locator(`i:nth-child(${part})`);
+ await expect(effect).toHaveCSS('animation-name',keyframe);
+ await expect(report.getByRole('list',{name:'실제로 바뀐 수치'})).toBeVisible();
+ if(id==='humming-relay'){
+  const row=report.locator('li').filter({has:page.getByText('추적 위험',{exact:true})});
+  await expect(row).toHaveAttribute('data-delta','gain');
+  await expect(row).toContainText('40% → 21%');
+  await expect(row).toContainText('-19%p');
+ }
+ if(option?.resultArt)await expect.poll(()=>report.locator('.ark-event-after-frame').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+ if(id==='spore-vent')await expect.poll(async()=> (await state(page)).field.tiles[s.field.position]).toBe('empty');
+ await report.getByRole('button',{name:'결과 확인 · 탐사 계속'}).click();
+ await expect(report).toBeHidden();
+});
+test('a collapsing field choice keeps its cause in emergency settlement',async({page})=>{
+ let s=beginGame('medic','generator');s.day=7;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const encounter=fieldEventById('wet-diary');
+ s.field.choice={id:encounter.id,eventId:encounter.id,kind:encounter.kind,title:encounter.title,description:encounter.description,reward:0,danger:0};
+ s.stamina=4;
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await page.getByRole('button',{name:encounter.options[0].label,exact:true}).click();
+ const settlement=page.getByRole('dialog',{name:'현장 탐사 최종 보상'});
+ await expect(settlement.getByText('탈진 · 긴급 귀환')).toBeVisible();
+ const record=settlement.getByRole('list',{name:'현장 선택 기록'});
+ await expect(record.getByText(encounter.options[0].label)).toBeVisible();
+ await expect(record.getByText(encounter.options[0].result)).toBeVisible();
+ await expect(settlement.getByText('2건',{exact:true})).toBeVisible();
+ await page.reload();
+ const save=await state(page);
+ expect(save.run).toBeNull();
+ expect(save.lastFieldSummary.choices[0].result).toBe(encounter.options[0].result);
+ expect(save.lastFieldSummary.rewards.clues).toBe(0);
+});
+test('a legacy archive signal plays and preserves its fake-signal outcome',async({page})=>{
+ let s=beginGame('medic','generator');s.day=7;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ s.field.region=s.run.region='archive';
+ s.field.sortie=Array.from({length:20},(_,i)=>i).find(i=>falseFieldSignal({...s.field,sortie:i},s.field.position));
+ expect(s.field.sortie).toBeDefined();
+ s.field.choice={id:'legacy-archive',title:'훼손된 기억 보관소',description:'반복되는 파형',kind:'signal',reward:4,danger:40};
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const choice=page.getByRole('dialog',{name:'훼손된 기억 보관소'});
+ await expect(choice.locator('.ark-event-frame')).toHaveAttribute('src',/field-dark-monitor\.webp$/);
+ await choice.getByRole('button',{name:/강행 회수/}).click();
+ const report=page.getByRole('dialog',{name:'현장 선택 결과'});
+ await expect(report.getByRole('status')).toContainText('가짜 신호의 교란에 노출');
+ await expect(report.locator('[data-motion=radio-reply] .field-action-prop i').first()).toHaveCSS('animation-name','field-radio-echo');
+ expect((await state(page)).clues).toBe(s.clues);
+ await report.getByRole('button',{name:'결과 확인 · 탐사 계속'}).click();
+ await expect(report).toBeHidden();
+});
+async function captureRabbitFromClues(page){
+ await page.getByRole('button',{name:'소리 측정',exact:true}).click();
+ const echo=page.locator('.v69-echo-zone[data-hunt-cell]');
+ await expect(echo).toHaveCount(9);
+ const cells=await echo.evaluateAll(nodes=>nodes.map(node=>node.dataset.huntCell));
+ const corner=Number(cells[0]);
+ const direction=(corner>=18?'남':'북')+(corner%6>=3?'동':'서');
+ await expect(page.locator('.ark-sonar-sectors [data-active=true]')).toHaveText(direction);
+ await page.getByRole('button',{name:'흔적 조사',exact:true}).click();
+ for(const cell of cells){
+  const tile=page.locator('[data-hunt-cell="'+cell+'"]');
+  await tile.click();
+  if(!(await state(page)).capture.hunt.lastSearch?.found)continue;
+  await page.getByRole('button',{name:'직접 그물',exact:true}).click();
+  await tile.click();
+  return;
+ }
+ throw new Error('No rabbit found in the audible sector');
+}
+test('first capture allows independent investigation and shows the rabbit alone',async({page})=>{
+ let s=beginGame('medic','generator');s=startRun(s,'garden',['flashlight','filter']);s.tutorialStep=2;s.capture=createCapture('rabbit',true,123);
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await expect(page.getByRole('complementary',{name:'이브 포획 안내'})).toContainText('흔적 조사');
+ await expect(page.locator('.v61-tour-overlay.is-field-guide')).toHaveCount(0);
+ await captureRabbitFromClues(page);
+ await expect.poll(async()=> (await state(page)).pending).toBe('rabbit');
+ const art=page.locator('.ark-capture-specimen');
+ await expect(art.getByRole('img',{name:'흰 토끼'})).toBeVisible();
+ await expect(art.locator('img')).toHaveCount(1);
+ await expect.poll(()=>art.locator('img').evaluate(image=>image.naturalWidth)).toBeGreaterThan(0);
+});
+test('first capture can be retried after using the last action and reloading',async({page})=>{
+ let s=beginGame('medic','generator');s=startRun(s,'garden',['flashlight','filter'],null,true);s.tutorialStep=2;
+ s.capture=createCapture('rabbit',true,123);s.capture.hunt.actions=1;
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await page.getByRole('button',{name:'소리 측정',exact:true}).click();
+ await expect(page.getByRole('button',{name:'새 흔적 추적'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'직접 그물',exact:true})).toBeDisabled();
+ await page.reload();
+ await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await page.getByRole('button',{name:'새 흔적 추적'}).click();
+ await expect(page.getByRole('button',{name:'흔적 조사',exact:true})).toHaveAttribute('aria-pressed','true');
+ await captureRabbitFromClues(page);
+ await expect.poll(async()=> (await state(page)).pending).toBe('rabbit');
+});
+test('first capture failure offers one EVE assist and opens the rescue choice',async({page})=>{
+ let s=beginGame('medic','generator');s=startRun(s,'garden',['flashlight','filter'],null,true);s.tutorialStep=2;
+ s.capture=createCapture('rabbit',true,123);s.capture.hunt.actions=1;
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await expect(page.getByRole('progressbar',{name:'포획 남은 행동'})).toHaveAttribute('value','1');
+ await page.getByRole('button',{name:'소리 측정',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'포획 실패. 토끼가 풀숲으로 달아났습니다.'})).toBeVisible();
+ await page.getByRole('button',{name:'EVE에게 한 번 맡기기'}).click();
+ await expect(page.locator('.ark-capture-specimen img')).toBeVisible();
+ await page.getByRole('button',{name:/수신 확인 · 구조 절차로/}).click();
+ await expect.poll(async()=> (await state(page)).onboardingSeen.includes('first-capture-assist')).toBe(true);
+ await expect(page.getByRole('dialog',{name:'구조 판단'})).toBeVisible();
+});
+test('holding a direction crosses several spaces and the camera follows',async({page})=>{
+ let s=beginGame('medic','generator');
+ s=startRun(s,'garden',['flashlight','filter'],null,true);
+ s.tutorialStep=2;
+ s.field.tutorialStep='complete';
+ const origin=s.field.position;
+ for(let offset=1;offset<=8;offset++)s.field.tiles[origin+offset]='empty';
+ await seed(page,s);
+ await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const map=page.locator('.ark-world-viewport .v33-route-map');
+ await expect(map).toBeVisible();
+ await expect.poll(()=>map.evaluate(el=>el.getBoundingClientRect().width/(el.parentElement?.clientWidth??1))).toBeGreaterThan(1.2);
+ await page.keyboard.down('KeyD');
+ try{
+  await expect.poll(async()=> (await state(page)).field.position).toBeGreaterThanOrEqual(origin+6);
+ }finally{await page.keyboard.up('KeyD');}
+ await expect.poll(()=>map.evaluate(el=>parseFloat(getComputedStyle(el).getPropertyValue('--world-x')))).toBeLessThan(0);
+ expect((await state(page)).field.tiles).toHaveLength(80);
+});
+test('live exploration moves inside a cell, accepts diagonals, and sprints with Shift',async({page})=>{
+ let s=beginGame('medic','generator');s.day=6;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const f=s.field,w=f.width,start=3*w+4;
+ f.tiles.fill('empty');f.position=start;f.visited=[start];f.threat=null;
+ await page.clock.install();
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const world=page.locator('.ark-live-sortie .v33-route-map');
+ await expect(world).toBeVisible();
+ await page.clock.runFor(40);
+ const point=()=>world.evaluate(el=>['--live-ranger-x','--live-ranger-y'].map(key=>parseFloat(el.style.getPropertyValue(key))));
+ const original=await point();
+ await page.keyboard.down('KeyD');await page.clock.runFor(48);
+ const inside=await point();
+ expect(inside[0]).toBeGreaterThan(original[0]);
+ expect(inside[1]).toBeCloseTo(original[1]);
+ expect((await state(page)).field.position).toBe(start);
+ await page.keyboard.down('ArrowUp');await page.clock.runFor(270);
+ await page.keyboard.up('KeyD');await page.keyboard.up('ArrowUp');
+ const diagonal=await point();
+ expect(diagonal[0]).toBeGreaterThan(inside[0]);
+ expect(diagonal[1]).toBeLessThan(inside[1]);
+ const saved=(await state(page)).field;
+ expect(saved.steps).toBeGreaterThanOrEqual(2);
+ for(let i=1;i<saved.visited.length;i++)expect(Math.abs(saved.visited[i]-saved.visited[i-1])).toBeLessThanOrEqual(w);
+ await page.keyboard.down('Shift');await page.keyboard.down('ArrowRight');await page.clock.runFor(80);
+ await expect(page.locator('.ark-world-viewport')).toHaveAttribute('data-stride','fast');
+ await page.keyboard.up('ArrowRight');await page.keyboard.up('Shift');
+});
+test('a pursuing mutant runs toward a stationary explorer before the environment tick',async({page})=>{
+ let s=beginGame('medic','generator');s.day=6;s.tutorialStep=9;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const f=s.field,w=f.width,start=3*w+4,enemy=start+4;
+ f.tiles.fill('empty');f.position=start;f.visited=[start];
+ f.threat={position:enemy,origin:enemy,mode:'closing',stage:'chase',alert:48,mutantVariant:1};
+ await page.clock.install();
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await expect(page.locator('.ark-pursuit-edge')).toHaveCSS('animation-name','ark-pursuit-breath');
+ await page.clock.runFor(950);
+ await expect.poll(async()=> (await state(page)).field.threat.position).toBeLessThan(enemy);
+ expect((await state(page)).field.steps).toBe(0);
+});
+for(const width of [1280,390])test(`clicking to walk keeps the outer field viewport at the same scroll position at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:width===1280?640:844});
+ let s=beginGame('medic','generator');s.tutorialStep=9;s.day=5;
+ s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
+ s=startRun(s,'garden',['flashlight'],null,true);
+ const start=s.field.position;
+ s.field.tiles[start+1]='empty';
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const cell=page.locator('.v33-route-cell').nth(start+1);
+ await cell.evaluate(el=>el.scrollIntoView({block:'center'}));
+ const box=await cell.boundingBox();
+ expect(box).not.toBeNull();
+ const scroll=()=>page.evaluate(()=>[window.scrollY,...Array.from(document.querySelectorAll('.v10-content,.v10-core')).map(el=>el.scrollTop)]);
+ const before=await scroll();
+ await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
+ await expect.poll(async()=> (await state(page)).field.position).toBe(start+1);
+ expect(await scroll()).toEqual(before);
+});
+test('a quick direction change during a step is carried into the next step',async({page})=>{
+ let s=beginGame('medic','generator');
+ s=startRun(s,'garden',['flashlight','filter'],null,true);
+ s.tutorialStep=2;s.field.tutorialStep='complete';
+ const origin=s.field.position,width=s.field.width;
+ s.field.tiles[origin+1]='empty';s.field.tiles[origin+1+width]='empty';
+ await seed(page,s);
+ await page.getByRole('button',{name:'탐사',exact:true}).click();
+ await expect(page.getByRole('group',{name:'현장 이동 지도'})).toBeVisible();
+ await page.keyboard.press('KeyD');
+ await page.keyboard.press('KeyS');
+ await expect.poll(async()=> (await state(page)).field.position).toBe(origin+1+width);
+ await expect(page.locator('.ark-world-ranger')).toHaveCount(1);
+});
+test('transport pause stops steering and a wall hit applies damage once',async({page})=>{
+ const s=beginGame('medic','generator');s.tutorialStep=3;s.pending='rabbit';s.tacticalCaptured=true;
+ await seed(page,s);
+ await page.getByRole('button',{name:/격리실로 구조한다/}).click();
+ const transport=page.getByRole('region',{name:'격리 이송 작전'});
+ await page.clock.install();
+ await transport.getByRole('button',{name:/이송 시작/}).click();
+ await transport.getByRole('button',{name:'일시정지'}).click();
+ const arena=transport.getByRole('application');
+ const player=arena.locator('.ark-transit-player');
+ const before=await player.getAttribute('style');
+ await arena.hover({position:{x:35,y:20}});
+ expect(await player.getAttribute('style')).toBe(before);
+ await transport.getByRole('button',{name:'재개',exact:true}).click();
+ const box=await arena.boundingBox();
+ await page.mouse.move(box.x+box.width*.16,box.y+box.height*.94);
+ await page.clock.runFor(4300);
+ await expect(transport.locator('[data-vital="개체 안정도"]')).toContainText('85/100');
 });
 test('hunt earned evidence, pointer net capture and pending save survive reload',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -84,7 +463,7 @@ test('hunt earned evidence, pointer net capture and pending save survive reload'
  // Choose only from visible four-cell evidence, without reading hidden position.
  const target=page.locator('.v71-trail-zone').first();
  const map=page.locator('.v33-hidden-map'),cells=map.locator('[data-hunt-cell]');
- await page.locator('[data-tour="hunt-tools"] select[aria-label="그물 선택"]').selectOption('net');
+ await page.locator('[data-tour="hunt-tools"]').getByRole('button',{name:'직접 그물'}).click();
  await target.scrollIntoViewIfNeeded();
  const targetCell=Number(await target.getAttribute('data-hunt-cell'));
  let source=cells.nth(0);if(Number(await source.getAttribute('data-hunt-cell'))===targetCell)source=cells.nth(1);
@@ -100,8 +479,11 @@ for(const [width,height] of [[1366,768],[390,844]])test(`pixel hunt fits and ren
  await page.setViewportSize({width,height});let s=beginGame('medic','generator');s.day=5;s.tutorialStep=9;s=startRun(s,'garden',['flashlight']);s.capture=createCapture('rabbit',false,123);
  await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
  await expect(page.locator('.v33-hidden-map')).toBeVisible();
+ const mapBounds=await page.locator('.v33-hidden-map').boundingBox();
+ const feedbackBounds=await page.locator('.ark-map-feedback').boundingBox();
+ expect(mapBounds.y+mapBounds.height).toBeLessThanOrEqual(feedbackBounds.y+1);
  const budget=page.locator('.ark-capture-primary');await expect(budget).toBeVisible();await expect(budget.locator('.ark-capture-status')).toContainText('경계');
- const toolbar=budget.locator('[data-tour="hunt-tools"]');await expect(toolbar).toBeVisible();await expect(toolbar.getByRole('button').first()).toContainText('저소음 반향');
+ const toolbar=budget.locator('[data-tour="hunt-tools"]');await expect(toolbar).toBeVisible();await expect(toolbar.getByRole('button').first()).toContainText('소리 측정');
  const layout=await budget.evaluate(el=>{const boxes=[...el.children].map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height}});return {boxes,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth}});
  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth+1);
  for(let i=0;i<layout.boxes.length;i++)for(let j=i+1;j<layout.boxes.length;j++){const a=layout.boxes[i],b=layout.boxes[j];expect(Math.min(a.right,b.right)-Math.max(a.x,b.x)>0&&Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>0,`capture toolbar children ${i}/${j} overlap`).toBe(false)}
@@ -116,42 +498,87 @@ test('low facility power displays an explicit red unguarded-night warning',async
  expect(await warning.evaluate(el=>getComputedStyle(el).borderColor)).toMatch(/rgb\(229, 93, 86\)|rgb\(255, 104, 95\)/);
 });
 test('first expedition tutorial reaches a durable rescued rabbit without hidden coordinates',async({page})=>{
- test.setTimeout(90000);
+ test.setTimeout(120000);
  await seed(page,beginGame('medic','generator'));
- await page.addLocatorHandler(page.locator('.v61-tour-overlay'),()=>page.getByRole('button',{name:'튜토리얼 화면 강조 닫기'}).click(),{noWaitAfter:true});
+ await page.addLocatorHandler(page.locator('.v61-tour-overlay:not(.is-field-guide)'),()=>page.getByRole('button',{name:'튜토리얼 화면 강조 닫기'}).click(),{noWaitAfter:true});
  await page.addLocatorHandler(page.locator('.v41-rewards-shade'),()=>page.locator('.v41-rewards-shade button').last().click(),{noWaitAfter:true});
  await page.locator('[data-tour=first-signal]').click();
  await page.locator('.zone-card').first().click();
  await page.locator('[data-tour=launch]').click();
  await expect.poll(async()=>!!(await state(page)).field).toBe(true);
- for(const target of [15,16,17]){
-  if((await state(page)).field.choice)await page.locator('.v62-map-choice-card button').first().click();
-  await page.locator('.v33-route-cell').nth(target).click();
-  await expect.poll(async()=> (await state(page)).field.position).toBe(target);
+ for(const pace of ['quiet','walk','run']){
+  await page.locator(`[data-tour="field-pace-${pace}"]`).click();
+  await page.locator('[data-tour="field-move"]').click();
  }
+ for(const kind of ['animal','exit','threat']){
+  await page.locator(`[data-tour="field-listen-${kind}"]`).click();
+  const readout=page.locator(`.ark-listening-readout[data-kind="${kind}"]`);
+  await expect(readout).toBeVisible();
+  await expect(page.locator('.ark-field-bearing-arrow')).toBeVisible();
+  await expect(page.locator('.v42-telemetry')).toHaveCount(0);
+  if(kind==='threat')expect((await state(page)).field.threat).toBeNull();
+  await readout.click({timeout:8000});
+ }
+ for(const target of ['field-light','field-light-result','field-filter','field-filter-result','field-spore-observe','field-spore','field-cache'])await page.locator(`[data-tour="${target}"]`).click({timeout:10000});
+ await expect.poll(()=>page.locator('.ark-field-event-art img').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+ await expect(page.locator('.ark-field-event-art .ark-event-frame')).toHaveAttribute('src',/field-supply-drill\.webp/);
+ await page.locator('[data-tour="field-supply-choice"]').getByRole('button',{name:/잠금쇠를 천천히 분리/}).click();
+ const eventResult=page.getByRole('dialog',{name:'현장 선택 결과'});
+ await expect(eventResult.getByRole('img',{name:'열린 보급 상자'})).toBeVisible();
+ await expect.poll(()=>eventResult.getByRole('img',{name:'열린 보급 상자'}).evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+ await expect(eventResult.getByRole('list',{name:'실제로 바뀐 수치'})).toContainText('부품+1');
+ await eventResult.getByRole('button',{name:'결과 확인 · 탐사 계속'}).click();
+ await expect.poll(async()=> (await state(page)).field.tutorialStep).toBe('complete');
+ expect((await state(page)).stamina).toBe(100);
+ const wildlifeTrail=Object.values((await state(page)).field.wildlifeTrails).flat();
+ expect(wildlifeTrail.map(step=>step.order)).toEqual([1,2]);
+ await page.keyboard.press('ArrowUp');
+ await expect.poll(async()=> (await state(page)).field.position).toBe((await state(page)).field.origin+4);
+ await page.keyboard.press('ArrowRight');
+ await expect.poll(async()=> (await state(page)).field.position).toBe((await state(page)).field.origin+5);
+ await page.keyboard.press('ArrowRight');
  await expect(page.locator('.v33-hidden-map')).toBeVisible();
- for(let i=0;i<13&&(await state(page)).capture;i++){
-  await page.locator('[data-tour="hunt-tools"] button').first().click();
- }
+ await captureRabbitFromClues(page);
  await expect.poll(async()=> (await state(page)).pending).toBe('rabbit');
+ await expect(page.locator('.ark-capture-specimen').getByRole('img',{name:'흰 토끼'})).toBeVisible();
  // A reload must restore the actual rescue choice, not discard the captured animal.
  await page.reload();await page.getByRole('button',{name:/격리실로 구조한다/}).click();
+ await page.clock.install();
+ await page.getByRole('button',{name:/이송 시작/}).click();
+ await page.clock.runFor(18500);
+ await page.getByRole('button',{name:'격리 이송 결과 확정'}).click();
  await expect.poll(async()=> (await state(page)).animals.some(a=>a.id==='rabbit'&&a.alive)).toBe(true);
  await page.getByRole('button',{name:/결과 확인 · 현장 수색 계속하기/}).click();
+ await expect(page.getByRole('region',{name:'탐사 목표'})).toContainText('미확인 신호 0');
+ await expect(page.getByRole('list',{name:'이번 탐사 포획 기록'})).toContainText('흰 토끼');
  await page.getByRole('button',{name:/긴급 귀환/}).click();
  await expect.poll(async()=> (await state(page)).run).toBe(null);
  await page.reload();expect((await state(page)).tutorialStep).toBe(4);
  expect((await state(page)).animals.filter(a=>a.id==='rabbit')).toHaveLength(1);
  await page.getByRole('button',{name:'격리실',exact:true}).click();
- await page.getByRole('button',{name:/격리실 01.*흰 토끼/}).click();
+ await page.getByRole('button',{name:/격리실 A-01.*흰 토끼/}).click();
  await page.getByRole('button',{name:/행동 관찰/}).first().click();
  await page.locator('.v36-care-options button').first().click();
- await page.getByRole('button',{name:'EVE의 공명 연구 안내 듣기'}).click();
- await page.getByRole('button',{name:'공명 연구',exact:true}).click();
+ for(let i=0;i<3;i++)await page.getByRole('button',{name:'현재 신호 기록'}).click();
+ await page.getByRole('button',{name:'기록 확정 · 실행'}).click();
+ await page.getByRole('button',{name:'EVE의 CCTV 복구 안내 듣기'}).click();
+ const facility=(title)=>page.locator('.v36-facility-card').filter({has:page.getByRole('heading',{name:title,exact:true})}).getByRole('button');
+ await facility('CCTV 감시망').click();
+ await expect(page.getByText('실시간 영상 중단',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'감시망 전력 연결',exact:true}).click();
+ await page.getByRole('button',{name:/경보 채널 열기/}).click();
+ await page.getByRole('button',{name:'정기 점검 기준과 비교'}).click();
+ await page.getByRole('button',{name:'현재 영상으로 돌아가기'}).click();
+ await page.locator('[data-tutorial-evidence=true]').click();
+ await page.getByRole('button',{name:/음성 교감/}).click();
+ await facility('병리·검시실').click();
+ await page.getByRole('button',{name:/비침습 검체 검사/}).click();
+ await page.getByRole('button',{name:/내부에 기록 보관/}).click();
+ await expect.poll(async()=> (await state(page)).pathologyRecords.some(record=>record.id==='rabbit'&&record.method==='noninvasive')).toBe(true);
  await page.locator('[data-tour=research-target]').click();
  for(let i=0;i<3;i++){
   await page.locator('.protocol-choices button:not([disabled])').first().click();
-  await page.getByRole('button',{name:'반응 기록 확정 · 다음 단계'}).click();
+  await page.getByRole('button',{name:/공명 기록 확정/}).click();
  }
  await expect.poll(async()=> (await state(page)).tutorialStep).toBe(6);
  await page.addLocatorHandler(page.locator('.result-v10'),()=>page.locator('.result-v10 button').last().click(),{noWaitAfter:true});
@@ -166,12 +593,6 @@ test('first expedition tutorial reaches a durable rescued rabbit without hidden 
   await page.locator('.event-options button:not([disabled])').nth(1).click();
   await page.getByRole('button',{name:'보고 확인 · 다음 일과'}).click();
  }
- await page.getByRole('button',{name:'보급',exact:true}).click();
- for(const facility of ['CCTV 감시망','병리·검시실']){
-  await page.locator('.v36-facility-card').filter({has:page.getByRole('heading',{name:facility,exact:true})}).getByRole('button').click();
- }
- await expect.poll(async()=> (await state(page)).tutorialStep).toBe(8);
- await page.getByRole('button',{name:'CCTV',exact:true}).click();
  await expect.poll(async()=> (await state(page)).tutorialStep).toBe(9);
- await page.reload();expect((await state(page)).tutorialStep).toBe(9);
+ await page.reload({waitUntil:'domcontentloaded'});await expect.poll(async()=> (await state(page)).tutorialStep).toBe(9);
 });

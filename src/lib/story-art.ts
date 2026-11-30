@@ -3,6 +3,9 @@
  */
 const root='/assets/cinematics/origin-zero/';
 const story=root+'story/';
+export function hiddenPhotoArt(number:number):string{
+ return `/assets/hidden-photos/photo_${String(number).padStart(2,'0')}.webp`;
+}
 const scenes:Record<number,readonly string[]>={
  1:[story+'SCN_01_zoo_gate_prologue.webp','/assets/backgrounds/hero-gate.webp'],
  2:[story+'SCN_02_eve_first_meeting.webp'],
@@ -17,9 +20,9 @@ const scenes:Record<number,readonly string[]>={
  11:[story+'SCN_11_m00_origin_signature.webp'],
  12:[story+'SCN_12_m00_transfer.webp'],
  13:[story+'SCN_13_m00_protection.webp'],
- 14:[story+'SCN_14_human_origin_revelation.webp','/assets/hidden-photos/photo_07.webp'],
- 15:[story+'SCN_15_scientist_daughter_cat.webp','/assets/hidden-photos/photo_08.webp'],
- 16:[story+'SCN_16_protagonist_scientist_memory.webp','/assets/hidden-photos/photo_11.webp'],
+ 14:[story+'SCN_14_human_origin_revelation.webp',hiddenPhotoArt(7)],
+ 15:[story+'SCN_15_scientist_daughter_cat.webp',hiddenPhotoArt(8)],
+ 16:[story+'SCN_16_protagonist_scientist_memory.webp',hiddenPhotoArt(11)],
  17:[story+'SCN_17_eve_independent_choice.webp'],
  18:[story+'SCN_18_operation_ark_recall.webp'],
  19:[story+'SCN_19_final_farewell.webp']

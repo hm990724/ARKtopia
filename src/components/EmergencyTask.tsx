@@ -1,10 +1,10 @@
 'use client';
 import {useRef,useState} from 'react';
-import {adjustFlow,crankStep,flowScore,flowTargets,generatorDemand,generatorQuality,initialGenerator,searchBoard,searchQuality,searchSignal,searchSector,SEARCH_SCANS,SEARCH_PICKS,FLOW_CAPACITY,type CrankAction} from '@/lib/manual-games';
+import {adjustFlow,flowScore,flowTargets,searchBoard,searchQuality,searchSignal,searchSector,SEARCH_SCANS,SEARCH_PICKS,FLOW_CAPACITY} from '@/lib/manual-games';
 import ui from './Minigame.module.css';
 export type EmergencyKind='handsearch'|'crank'|'decontam';
 type Finish=(quality:number)=>void;
-const titles={handsearch:'암전 구역 · 보급 수색',crank:'비상 발전기 · 부하 제어',decontam:'제독 계통 · 압력 분배'};
+const titles={handsearch:'암전 구역 · 보급 수색',crank:'비상 수동 발전',decontam:'제독 계통 · 압력 분배'};
 function Meter({name,value,max,hot=false}:{name:string;value:number;max:number;hot?:boolean}){return <div className={ui.readout}><small>{name}</small><b>{value}/{max}</b><div className={ui.gauge}><i className={hot?ui.hot:undefined} style={{width:Math.min(100,value/max*100)+'%'}}/></div></div>}
 function Search({seed,finish}:{seed:number;finish:Finish}){
  const board=searchBoard(seed);
@@ -25,17 +25,15 @@ function Search({seed,finish}:{seed:number;finish:Finish}){
  <div className={ui.status} role="status">{done?'회수 완료 · 품질 '+Math.round(quality*100)+'%':state.mode==='scan'?'스캔 모드 · 조사한 칸의 주변 신호가 표시됩니다.':'회수 모드 · 선택한 칸의 내용이 공개됩니다. 오염은 회수 품질을 감소시킵니다.'}</div>
  <button className={ui.control} disabled={!done} onClick={()=>finish(quality)}>회수 결과 확정</button><small className={ui.muted}>AP 1 · 전지 16 · 회수 품질에 따라 기존 물자/감염 정산</small></>;
 }
-function Crank({seed,finish}:{seed:number;finish:Finish}){
- const demand=generatorDemand(seed),[s,setS]=useState(initialGenerator);
- const done=s.step>=demand.length,total=demand.reduce((a,b)=>a+b,0);
- const actions:{id:CrankAction;label:string;detail:string}[]=[{id:'drive',label:'고출력 구동',detail:'압력 +3 / 열 +3'},{id:'steady',label:'저속 구동',detail:'압력 +2 / 열 +1'},{id:'vent',label:'냉각 밸브',detail:'압력 -1 / 열 -4'}];
+function Crank({finish}:{finish:Finish}){
+ const [turns,setTurns]=useState(0);
  return <>
- <p>8회의 부하를 버티면서 발전량을 최대화하세요. 다음 부하를 미리 보고 압력을 확보하거나 냉각하세요. 열이 8에 도달하면 차단기가 작동해 해당 회차 출력이 사라집니다.</p>
- <div className={ui.readouts}><Meter name="압력" value={s.pressure} max={6}/><Meter name="발열" value={s.heat} max={8} hot={s.heat>=5}/><Meter name="전력 생산" value={s.output} max={total}/></div>
- <div className={ui.readouts}>{demand.map((d,i)=><div className={ui.readout} key={i} style={{opacity:i<s.step ? 0.45 : 1,borderColor:i===s.step?'#8de3df':undefined}}><small>{i<s.step?'처리':i===s.step?'현재 부하':'예정'} {i+1}</small><b>{d}</b></div>)}</div>
- <div className={ui.actions}>{actions.map(a=><button key={a.id} className={ui.control} disabled={done} onClick={()=>setS(old=>crankStep(old,a.id,demand))}><b>{a.label}</b><div>{a.detail}</div></button>)}</div>
- <div className={ui.status} role="status">부하 {s.step}/{demand.length} · 차단 {s.trips}회 · {done?'발전 품질 '+Math.round(generatorQuality(s,demand)*100)+'%':'다음 부하 '+demand[s.step]}</div>
- <button className={ui.control} disabled={!done} onClick={()=>finish(generatorQuality(s,demand))}>발전 결과 확정</button><small className={ui.muted}>AP 1 · 정신 14 · 전력 +5~17</small></>;
+ <p>레버를 세 번 당겨 발전기를 돌리세요.</p>
+ <Meter name="충전" value={turns} max={3}/>
+ <button className={ui.control} type="button" disabled={turns===3} onClick={()=>setTurns(value=>Math.min(3,value+1))}>발전 레버 당기기</button>
+ <button className={ui.control} type="button" disabled={turns!==3} onClick={()=>finish(1)}>전력 연결 · 결과 확인</button>
+ <small className={ui.muted}>AP 1 · 정신력 14 · 시설 전력 회복</small>
+ </>;
 }
 function Decontam({seed,finish}:{seed:number;finish:Finish}){
  const targets=flowTargets(seed);
@@ -54,5 +52,5 @@ function Decontam({seed,finish}:{seed:number;finish:Finish}){
 export default function EmergencyTask({kind,day,serial,onClose,onFinish}:{kind:EmergencyKind;day:number;serial:number;onClose:()=>void;onFinish:Finish}){
  const finished=useRef(false),seed=day*7919+serial*173;
  function finish(q:number){if(finished.current)return;finished.current=true;onFinish(q);}
- return <section className="v10-modal ark-emergency-modal"><div className={ui.console}><header className={ui.head}><div><span className={ui.kicker}>ARK / MANUAL OPERATIONS</span><h2>{titles[kind]}</h2></div><button className={ui.control} onClick={onClose}>취소</button></header>{kind==='handsearch'?<Search seed={seed} finish={finish}/>:kind==='crank'?<Crank seed={seed} finish={finish}/>:<Decontam seed={seed} finish={finish}/>}</div></section>;
+ return <section className="v10-modal ark-emergency-modal"><div className={ui.console}><header className={ui.head}><div><span className={ui.kicker}>ARK / MANUAL OPERATIONS</span><h2>{titles[kind]}</h2></div><button className={ui.control} onClick={onClose}>취소</button></header>{kind==='handsearch'?<Search seed={seed} finish={finish}/>:kind==='crank'?<Crank finish={finish}/>:<Decontam seed={seed} finish={finish}/>}</div></section>;
 }

@@ -14,6 +14,136 @@ Object.assign(good.animals[0],{hp:80,bond:80,stress:15,hunger:20,sickness:0,cont
 const hand={...animal,hunger:20};sim.nightlyAnimalCondition(hand,true,90,0,true);assert.equal(hand.hunger,20+sim.SPECIES_CARE.fox.hunger);
 console.log('PASS region visibility, acoustic tracking, ration accounting, care outcomes and living sanctuary yield');
 
+let sortie=g.startRun(g.beginGame('medic','generator'),'garden',['flashlight','filter'],null,true);
+sortie.tutorialStep=2;
+const [rabbitCell]=Object.keys(sortie.field.wildlifeSpecies).map(Number);
+assert.deepEqual(Object.values(sortie.field.wildlifeSpecies),['rabbit']);
+assert.equal(sortie.field.width,10);
+assert.equal(field.fieldHeight(sortie.field),8);
+function reach(state,destination){
+ const map=state.field,width=map.width,queue=[map.position],prev=new Map([[map.position,map.position]]);
+ for(let i=0;i<queue.length&&!prev.has(destination);i++){
+  for(const next of [queue[i]+1,queue[i]+width,queue[i]-1,queue[i]-width]){
+   if(prev.has(next)||!field.adjacentField(queue[i],next,width,map.tiles.length)||!['empty','track','animal'].includes(map.tiles[next]))continue;
+   prev.set(next,queue[i]);queue.push(next);
+  }
+ }
+ assert.ok(prev.has(destination),'scripted encounter must be reachable');
+ const path=[];
+ for(let at=destination;at!==map.position;at=prev.get(at))path.unshift(at);
+ for(const at of path)state=g.moveField(state,at,'quiet');
+ return state;
+}
+sortie=reach(sortie,rabbitCell);
+assert.equal(sortie.capture.species,'rabbit');
+assert.equal(sortie.capture.hunt.tutorial,true);
+const abandoned=g.abandonTacticalCapture(sortie);
+assert.equal(abandoned.capture,null);
+assert.deepEqual(field.remainingWildlife(abandoned.field),[rabbitCell]);
+assert.equal(abandoned.run.captures?.length??0,0);
+const backtrack=g.moveField(abandoned,abandoned.field.previousPosition,'quiet');
+const reentered=g.moveField(backtrack,rabbitCell,'quiet');
+assert.equal(reentered.capture?.hunt?.tutorial,true);
+let threshold=g.performVeiledHunt(sortie,{type:'wait'});
+threshold=g.performVeiledHunt(threshold,{type:'wait'});
+threshold=g.performVeiledHunt(threshold,{type:'search',cell:threshold.capture.hunt.position});
+assert.equal(threshold.capture.hunt.revealed[0],true);
+const actions=sortie.capture.hunt.actions;
+for(let i=0;i<actions;i++)sortie=g.performVeiledHunt(sortie,{type:'wait'});
+assert.equal(sortie.capture.hunt.outcome,'escaped');
+assert.equal(sortie.pending,null);
+const assisted=g.assistTrainingCapture(g.loadGame(JSON.parse(JSON.stringify(sortie))));
+assert.equal(assisted.pending,'rabbit');
+assert.equal(assisted.capture,null);
+assert.equal(assisted.run.captureAssistUsed,true);
+assert.equal(g.assistTrainingCapture(assisted),assisted);
+sortie=g.retryTrainingHunt(sortie);
+assert.equal(sortie.capture.hunt.outcome,'playing');
+assert.equal(sortie.capture.hunt.actions,actions);
+const target=sortie.capture.hunt.position;
+sortie=g.performVeiledHunt(sortie,{type:'search',cell:target});
+assert.equal(sortie.capture.hunt.lastSearch.found,true);
+assert.equal(sortie.pending,null);
+sortie=g.performVeiledHunt(sortie,{type:'net',cell:target,aim:0});
+assert.equal(sortie.pending,'rabbit');
+sortie=g.rescueChoice(sortie,'secure',0,1,1);
+assert.deepEqual(sortie.run.captures,[{id:'rabbit',result:'secured'}]);
+assert.equal(field.remainingWildlife(sortie.field).length,0);
+const later=g.beginGame('medic','generator');
+later.day=5;later.tutorialStep=9;
+const expedition=g.startRun(later,'garden',[],null,true);
+assert.equal(expedition.field.width,12);
+assert.equal(field.fieldHeight(expedition.field),10);
+assert.ok(new Set(Object.values(expedition.field.wildlifeSpecies)).size>=2);
+console.log('PASS rabbit-only first sortie requires a real capture, supports retry and leaves later multi-species routes intact');
+
+const data=require('../src/lib/field-events.ts');
+assert.equal(data.fieldEvents.length,24);
+assert.equal(new Set(data.fieldEvents.map(event=>event.id)).size,24);
+assert.equal(new Set(data.fieldEvents.map(event=>event.passLabel)).size,24);
+assert.equal(new Set(data.fieldEvents.flatMap(event=>event.options.map(option=>option.motion))).size,20);
+const supplies=structuredClone(expedition);
+supplies.stamina=60;supplies.field.pressure=50;supplies.field.noise=45;
+const stride=structuredClone(expedition);
+const strideCell=stride.field.position+1;
+stride.field.tiles[strideCell]='empty';
+const [quiet,walk,run]=['quiet','normal','fast'].map(pace=>g.moveField(stride,strideCell,pace));
+assert.ok(quiet.stamina>walk.stamina&&walk.stamina>run.stamina);
+assert.ok(quiet.field.pressure<walk.field.pressure&&walk.field.pressure<run.field.pressure);
+assert.ok(quiet.field.noise<walk.field.noise&&walk.field.noise<run.field.noise);
+const restored=g.consumeFieldSupply(supplies,'stimulant');
+assert.equal(restored.stamina,84);
+assert.equal(g.consumeFieldSupply(restored,'stimulant'),restored);
+const masked=g.consumeFieldSupply(restored,'masker');
+assert.equal(masked.field.pressure,26);
+assert.equal(masked.field.noise,23);
+for(const event of data.fieldEvents){
+ const staged=structuredClone(supplies);
+ staged.field.choice={...event,eventId:event.id,reward:0,danger:0};
+ for(const [index,option] of event.options.entries()){
+  const resolved=g.resolveFieldChoice(staged,index,0);
+  assert.equal(resolved.field.choice,null);
+  assert.equal(resolved.run.choices.at(-1).action,option.label);
+  assert.ok(resolved.run.choices.at(-1).result.startsWith(option.result));
+  const expectedClueGain=(option.effect.clues??0)+(option.risk?.effect.clues??0);
+  assert.equal(resolved.field.clues,staged.field.clues+expectedClueGain);
+  assert.equal(g.resolveFieldChoice(resolved,index,0),resolved);
+ }
+ const passed=g.resolveFieldChoice(staged,'leave',0);
+ assert.equal(passed.run.choices.at(-1).action,event.passLabel);
+ assert.equal(passed.clues,staged.clues);
+}
+const supplyEvent=data.fieldEventById('decoy-box');
+supplies.field.choice={...supplyEvent,reward:0,danger:0,eventId:supplyEvent.id};
+const pastCache=structuredClone(supplies);
+pastCache.field.position=pastCache.field.origin+2;
+pastCache.field.visited.push(pastCache.field.position);
+pastCache.field.tiles[pastCache.field.origin+3]='empty';
+const skipped=g.resolveFieldChoice(pastCache,'leave',1);
+assert.equal(skipped.field.tiles[pastCache.field.position],'cache');
+assert.equal(skipped.parts,pastCache.parts);
+const returned=g.moveField(g.moveField(skipped,pastCache.field.origin+3,'quiet'),pastCache.field.position,'quiet');
+assert.equal(returned.field.choice.eventId,'decoy-box');
+assert.equal(g.resolveFieldChoice(returned,0,1).field.tiles[pastCache.field.position],'empty');
+assert.equal(g.resolveFieldChoice(supplies,0,1).field.pressure,34);
+assert.equal(g.resolveFieldChoice(supplies,1,0).field.pressure,72);
+const looted=g.resolveFieldChoice(supplies,1,1);
+assert.equal(looted.parts,supplies.parts+2);
+assert.equal(g.leaveField(looted,'정상 귀환').lastFieldSummary.rewards.parts,2);
+assert.equal(g.leaveField(looted).lastFieldSummary.rewards.parts,0);
+const wildlife=field.createField(6,'garden',0,false,1,true);
+wildlife.tiles.fill('wall');
+const w=field.fieldWidth(wildlife), cells=[3*w+5,3*w+6,4*w+5,4*w+6];
+for(const cell of cells)wildlife.tiles[cell]='empty';
+wildlife.position=0;wildlife.origin=0;wildlife.wildlifeIndex=cells[0];wildlife.tiles[cells[0]]='animal';wildlife.wildlifeSpecies={[cells[0]]:'rabbit'};
+for(let i=0;i<8;i++)field.advanceFieldWildlife(wildlife);
+const liveCell=field.remainingWildlife(wildlife)[0];
+const steps=wildlife.wildlifeTrails[liveCell];
+assert.equal(wildlife.wildlifeSpecies[liveCell],'rabbit');
+assert.equal(steps.length,5);
+assert.ok(steps.every((step,i)=>step.next===(steps[i+1]?.cell??liveCell)));
+console.log('PASS field event alternatives, one-use supplies, saved EVE assist and five connected wildlife tracks');
+
 // Autonomous spread from turn five, at 50% per eligible turn, at most one new cell.
 const patch=field.createField(8,'garden');assert.equal(field.fieldHeight(patch),8);patch.tiles.fill('empty');patch.position=0;patch.tiles[35]='hazard';assert.equal(field.advanceSporeSpread(patch,()=>.3),null);assert.notEqual(field.advanceSporeSpread(patch,()=>.29),null);assert.equal(patch.sporeSpread.cells.length,1);console.log('PASS expanded field and autonomous spore spread');
 

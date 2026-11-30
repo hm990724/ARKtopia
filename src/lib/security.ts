@@ -1,6 +1,7 @@
 import {AnimalId,AnimalState,cap,log,recalc,isMutant,recordMutation} from './sim';
 import type {V10} from './game-v10';
 import {isFacilityPowered} from './facility-power';
+import {firstCarePhase} from './navigation';
 
 export type CameraId=`CAM-${string}`;
 export type ContainmentWing=string;
@@ -22,7 +23,25 @@ export type SecurityIncident={animalId:AnimalId;status:SecurityStatus;camera:Cam
 export type SecurityState={incident:SecurityIncident|null; lastIncidentDay:number;lastScanDay:number; resolved:number; escapedIds:AnimalId[]; history:{day:number;title:string;detail:string}[];cctvOfflineUntilDay?:number;watchPlan?:{day:number;response:import('./night-watch').WatchResponse};lastWatch?:import('./night-watch').WatchReport};
 export const initialSecurity=():SecurityState=>({incident:null,lastIncidentDay:0,lastScanDay:0,resolved:0,escapedIds:[],history:[]});
 export function isCctvOperational(s:V10):boolean{
- return !!s.facilities?.cctv&&(s.security?.cctvOfflineUntilDay??0)<s.day&&isFacilityPowered(s,'cctv');
+ return !!s.facilities?.cctv&&firstCarePhase(s)!=='connect-camera'&&(s.security?.cctvOfflineUntilDay??0)<s.day&&isFacilityPowered(s,'cctv');
+}
+export function restoreCctvPower(s:V10):V10{
+ const lesson=firstCarePhase(s)==='connect-camera';
+ if(!s.facilities.cctv||isCctvOperational(s)||s.phase!=='day'||s.run||s.pending||s.pendingIncident||s.power<15||s.eve<15)return s;
+ const n=structuredClone(s);
+ n.power-=3;
+ n.security.cctvOfflineUntilDay=undefined;
+ if(n.facilityPowerState?.day===n.day-1){
+  n.facilityPowerState.powered=[...new Set([...n.facilityPowerState.powered,'cctv' as const])];
+  n.facilityPowerState.shed=n.facilityPowerState.shed.filter(id=>id!=='cctv');
+ }
+ if(lesson){
+  n.onboardingSeen=[...(n.onboardingSeen??[]),'first-care-camera-on'];
+  const rabbit=n.animals.find(animal=>animal.id==='rabbit'&&animal.alive)!;
+  n.security.incident??={animalId:'rabbit',camera:roomCamera(rabbit.room),status:'alert',severity:36,steps:0,detected:false,description:'흰 토끼가 잠금 장치 근처를 맴돕니다. 정기 점검 영상과 비교해 이상 위치를 찾으세요.'};
+ }
+ trace(n,'CCTV 전력 연결','감시망에 전력을 다시 연결했습니다. 실시간 영상이 복구됐습니다.','good');
+ return n;
 }
 export function cameras(rooms:number):{id:CameraId;title:string;description:string}[]{
  return [{id:'CAM-01',title:'외곽·출입구',description:'탈출 이동 경로와 외부 통로'},
@@ -59,6 +78,7 @@ export function nightlySecurity(s:V10,roll=Math.random()):V10{
  if(!s.security)s.security=initialSecurity();const sec=s.security;
  for(const a of s.animals.filter(x=>x.alive))recordMutation(s,a);
  if(sec.incident){const inc=sec.incident;
+  if(firstCarePhase(s)==='check-camera'&&inc.animalId==='rabbit'&&inc.status==='alert')return s;
   const animal=s.animals.find(a=>a.id===inc.animalId&&a.alive);
   if(!animal){sec.incident=null;sec.escapedIds=sec.escapedIds.filter(x=>x!==inc.animalId);return s;}
   if((animal.suppressedUntilDay??0)>=s.day&&inc.status!=='escaped'){
@@ -93,6 +113,8 @@ function escalateSurveillance(s:V10,inc:SecurityIncident,amount:number){
 export function securityAction(s:V10,action:SecurityAction,selectedCamera?:CameraId,hotspot?:number):V10{
  if(s.phase!=='day'||s.run||s.pendingIncident||s.pending||!s.security)return s;
  const n=clone(s),sec=n.security;const inc=sec.incident;
+ const lesson=firstCarePhase(s)==='check-camera'&&inc?.animalId==='rabbit'&&inc.status==='alert';
+ if(lesson&&action!=='inspect'&&!(action==='talk'&&inc.manualInspected))return s;
  if(action==='watch'){
   if(!inc||inc.manualInspected||inc.status==='escaped'||n.power<2||selectedCamera!==inc.camera||(n.facilities.cctv&&!isCctvOperational(n)))return s;
   n.power=cap(n.power-2);inc.observations=(inc.observations??0)+1;
@@ -101,6 +123,7 @@ export function securityAction(s:V10,action:SecurityAction,selectedCamera?:Camer
  if(action==='inspect'){
   if(!inc||inc.manualInspected||hotspot===undefined||hotspot<0||hotspot>3||!selectedCamera||(n.facilities.cctv&&!isCctvOperational(n)))return s;
   if(n.power<3)return s;
+  if(lesson&&(inc.camera!==selectedCamera||hotspot!==cctvHotspotIndex(s))){trace(n,'CCTV 비교 실습','정상 영상과 달라진 구역을 다시 찾아보세요.','info');return n;}
   n.power=cap(n.power-3);
   if(inc.camera===selectedCamera&&hotspot===cctvHotspotIndex(s)){
    inc.detected=true;inc.manualInspected=true;inc.severity=cap(inc.severity-17);
@@ -159,6 +182,6 @@ export function securityAction(s:V10,action:SecurityAction,selectedCamera?:Camer
   if(inc.status!=='escaped')return s;sec.escapedIds=sec.escapedIds.filter(id=>id!==a.id);a.alive=false;sec.incident=null;sec.resolved++;n.trust=cap(n.trust+2);
   trace(n,'방생 선택',`${a.name}를 다시 가두지 않았습니다. CCTV의 신호는 시설 밖으로 사라졌습니다.`,'mystery');return n;
  }
- if(inc.status!=='escaped'&&inc.severity<=17){sec.incident=null;sec.resolved++;trace(n,'격리 안정화',`${a.name}의 위험 신호가 안정됐습니다. 사고 기록을 보관했습니다.`,'good')}
+ if(inc.status!=='escaped'&&inc.severity<=17){sec.incident=null;sec.resolved++;if(lesson)n.onboardingSeen=[...new Set([...(n.onboardingSeen??[]),'first-care-camera-done','cctv'])];trace(n,'격리 안정화',lesson?'흰 토끼가 담당자의 목소리를 듣고 잠금 장치에서 물러났습니다. 병리검사를 진행할 수 있습니다.':`${a.name}의 위험 신호가 안정됐습니다. 사고 기록을 보관했습니다.`,'good')}
  recalc(n);return n;
 }

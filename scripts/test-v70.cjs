@@ -70,7 +70,7 @@ test('10 listening, near-signal, direct pointer net handlers remain in actual ga
  const field=fs.readFileSync(path.join(root,'src/components/FieldMission.tsx'),'utf8');
  const huntSource=fs.readFileSync(path.join(root,'src/lib/hidden-hunt.ts'),'utf8');
  for(const token of ["'근접 신호 (당시 2칸 이내)'",'저주파 청음 결과'])assert.ok(huntSource.includes(token),`missing hunt behavior ${token}`);
- for(const token of ['<Radio','onPointerDown','onPointerMove','onPointerUp','onPointerCancel','setPointerCapture','huntPointer','저소음 반향','captureMethod','aim:mode==='])assert.ok(field.includes(token),`missing current hunt UI wiring ${token}`);
+ for(const token of ['<Radio','onPointerDown','onPointerMove','onPointerUp','onPointerCancel','setPointerCapture','huntPointer','소리 측정','captureMethod','aim:mode==='])assert.ok(field.includes(token),`missing current hunt UI wiring ${token}`);
  const h=hunt.newHunt('otter',2026);assert.equal(typeof h.lastEvent,'string');assert.equal(h.outcome,'playing');
 });
 test('11 protected day-commit UI cannot apply a second day from a rapid double click',()=>{

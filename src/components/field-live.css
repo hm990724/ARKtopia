@@ -1,0 +1,239 @@
+.ark-live-sortie {
+  --field-border: #35433e;
+  --field-glass: #171e1edb;
+  --field-ink: #e0ebe2;
+  --field-dim: #a7b6af;
+  --field-signal: #98d7bf;
+  color: var(--field-ink);
+}
+.v10-shell.is-field-active:has(.ark-live-sortie) { grid-template-columns: minmax(0,1fr) !important; }
+.v10-shell.is-field-active:has(.ark-live-sortie) > .v10-sidebar { display: none !important; }
+
+.v71-field.v33-expedition.ark-live-sortie .v33-banner {
+  min-height: 48px;
+  padding: 4px 0 9px;
+  margin: 0 0 6px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--field-border);
+}
+.ark-live-sortie .v33-banner h2 { margin: 0; font-size: clamp(20px, 2vw, 26px); letter-spacing: -.035em; }
+.ark-live-sortie .v33-banner :is(p,.v33-eyebrow),
+.ark-live-sortie .v42-hud-help,
+.ark-live-sortie .v44-specimen-column > :is(.v33-eyebrow,.v61-sector-photo,.v61-sector-name,.v44-specimen-traits),
+.ark-live-sortie .v57-mini-overlay,
+.ark-live-sortie .v44-guide-static { display: none !important; }
+.ark-live-sortie .v59-retreat {
+  padding: 6px 10px;
+  min-height: 34px;
+  background: #252125;
+  border: 1px solid #61484b;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #edcbd0;
+}
+.ark-live-resources { display:flex; align-items:center; gap:12px; margin-inline:auto 10px; color:#a7b6af; font-size:12px; white-space:nowrap; }
+.ark-live-resources b { color:#e6eee7; font-variant-numeric:tabular-nums; }
+
+.v71-field.v33-expedition.ark-live-sortie .v33-mission-layout {
+  display: grid !important;
+  grid-template-columns: clamp(122px, 13vw, 174px) minmax(0, 1fr) clamp(172px, 18vw, 244px) !important;
+  gap: 10px !important;
+  align-items: start !important;
+}
+.v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > :is(.v44-specimen-column,.v33-side-console,.v33-theater) {
+  min-width: 0;
+  height: auto !important;
+  grid-row: auto !important;
+}
+.v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v44-specimen-column { grid-column: 1 !important; }
+.v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v33-theater { grid-column: 2 !important; }
+.v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v33-side-console { grid-column: 3 !important; }
+.v71-field.v33-expedition.ark-live-sortie :is(.v44-specimen-column,.v33-side-console) {
+  padding: 9px !important;
+  background: var(--field-glass) !important;
+  border: 1px solid var(--field-border) !important;
+  border-radius: 7px;
+  box-shadow: none !important;
+}
+.v71-field.ark-live-sortie :is(.ark-sortie-objective,.ark-route-minimap,.ark-local-vitals,.ark-field-controls,.ark-biome-rule,.v44-equipped,.ark-field-consumables) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.ark-live-sortie .v61-field-summary {
+  border: 0;
+  background: none;
+  gap: 2px;
+  margin: 7px 0;
+}
+.ark-live-sortie .v61-field-summary > span { background: transparent; border-color: transparent; padding: 3px 0; }
+.ark-live-sortie .ark-route-mini-grid { border: 0; }
+.ark-live-sortie .ark-route-mini-grid span { border-color: #596a5c25; }
+.ark-live-sortie .ark-route-mini-legend { color: var(--field-dim); }
+.ark-live-sortie .v44-side-label { margin: 10px 0 5px; padding: 8px 0 0; border-top: 1px solid var(--field-border); font-size: 11px; }
+.v71-field.ark-live-sortie .v33-side-console .ark-field-controls {
+  display: grid !important;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: stretch;
+  gap: 4px !important;
+  padding: 6px 0 !important;
+  position: static;
+}
+.ark-live-sortie .ark-field-controls > :is(span, small, button:last-of-type) { grid-column: 1 / -1; }
+.ark-live-sortie .ark-field-controls > small { display: none; }
+.ark-live-sortie .ark-field-controls button:has(small) { display: grid; align-content: center; gap: 3px; }
+.ark-live-sortie .ark-field-controls button b { font: inherit; font-weight: 700; }
+.ark-live-sortie .ark-field-controls button small { display: block; margin: 0; color: #b3c7bc; font-size: 10px; line-height: 1.25; text-wrap: balance; }
+.ark-live-sortie .ark-field-controls button:last-of-type[aria-pressed=true] { box-shadow: inset 0 0 14px #d3c18330; border-color: #a5986e; color: #f4ebc5; }
+.v71-field .ark-field-consumables button { display: flex; align-items: center; gap: 4px; }
+.v71-field .ark-field-consumables img { width: 17px; height: 17px; flex: none; }
+.v71-field .ark-field-consumables b { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.ark-live-sortie :is(.ark-acoustic-actions,.ark-field-controls,.ark-field-consumables) button {
+  justify-content: center;
+  min-height: 36px;
+  padding: 5px;
+  background: #252e2d;
+  color: var(--field-ink);
+  border: 1px solid #45554d;
+  border-radius: 4px;
+  font-size: 12px;
+  white-space: normal;
+}
+.ark-live-sortie :is(.ark-acoustic-actions,.ark-field-controls) button[aria-pressed=true] { background: #30463f; border-color: #729988; color: #e6faef; }
+.ark-live-sortie .ark-acoustic-actions { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; margin-bottom: 8px; }
+.ark-live-sortie .ark-sortie-objective { margin-top: 9px; padding-top: 10px; border-top: 1px solid var(--field-border); }
+.ark-live-sortie .ark-sortie-objective h3 { font-size: 14px; color: var(--field-ink); }
+.ark-live-sortie .ark-sortie-objective p,.ark-live-sortie .v33-broadcast p { color: var(--field-dim); font-size: 12px; line-height: 1.5; }
+.ark-live-sortie .v33-broadcast { padding: 8px 0; border: 0; border-top: 1px solid var(--field-border); background: none; }
+
+.v71-field.v33-expedition.ark-live-sortie .v33-map-frame {
+  padding: 0 !important;
+  border: 1px solid #47564d !important;
+  background: #101817 !important;
+  box-shadow: 0 10px 32px #070c0c70 !important;
+  border-radius: 8px;
+}
+.ark-live-sortie :is(.ark-route-header,.v33-map-bottom) { padding: 7px 10px !important; font-size: 11px; background: #192423; color: #baccc4; }
+.ark-live-sortie .ark-route-header b { font-weight: 500; }
+.v71-field.v33-expedition.ark-live-sortie .ark-world-viewport {
+  border: 0;
+  border-block: 1px solid #3b4d41;
+  box-shadow: none;
+  max-height: max(226px,calc(100dvh - 265px));
+}
+.v71-field.v33-expedition.ark-live-sortie .ark-world-viewport > .v33-route-map.v57-field-map {
+  transform: translate3d(var(--live-camera,var(--world-x),var(--world-y)),0);
+  transition: none;
+}
+.ark-live-sortie .ark-world-ranger {
+  transition: none;
+}
+.v71-field.ark-live-sortie .ark-world-viewport .v33-route-map.v57-field-map .v33-route-cell:not([data-tour]):not(:focus-visible) {
+  outline: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.v71-field.ark-live-sortie .ark-world-viewport .v33-route-map.v57-field-map .v33-route-cell:focus-visible {
+  outline: 2px solid var(--field-signal) !important;
+  outline-offset: -3px;
+}
+.ark-live-sortie .ark-world-viewport .v33-route-cell:hover:not(:disabled) .v33-route-object { filter: brightness(1.23); }
+.v71-field.v33-expedition.ark-live-sortie .ark-world-viewport .v33-route-map.v57-field-map :is(.ark-field-remembered,.v33-route-fog) { background: transparent !important; filter: none !important; }
+.ark-live-sortie .v33-route-veiled { display: none !important; }
+.ark-live-sortie .v33-route-fog > .ark-wildlife-footstep { visibility: visible; opacity: .78; }
+.v71-field.v33-expedition.ark-live-sortie .ark-world-viewport .v33-route-map.v57-field-map::after {
+  background: radial-gradient(circle var(--field-glow-radius) at var(--v57-light-x) var(--v57-light-y), #0e161e20 12%,#07101b94 52%,#070d18d9) !important;
+  transition: none;
+}
+.v71-field.v33-expedition.ark-live-sortie .ark-world-viewport[data-light=true] .v33-route-map.v57-field-map.ark-directional-light::after {
+  background: radial-gradient(circle var(--field-glow-radius) at var(--v57-light-x) var(--v57-light-y), #f5de9b22 0%,#e3eac40a 40%,#15252d58 60%,#070d18cf 100%) !important;
+}
+
+/* Only the beam brightens the world once the switch feedback has settled. */
+.ark-world-viewport[data-light=true]:has(.ark-field-light-cue[data-on=true])::after { background: #ffe0a95c; }
+.ark-live-sortie .v33-land-wall::before {
+  inset: 4%;
+  border-radius: 3px;
+  background: linear-gradient(152deg,#566659 0%,#384a42 31%,#303b36 34%,#18232c 100%);
+  box-shadow: inset 0 6px #8da9804d,inset 0 -7px #0e171d,3px 5px 3px #040a0fa0;
+  clip-path: none;
+}
+.ark-live-sortie .v33-land-wall[data-wall-sides*=n]::before { top: 0; }
+.ark-live-sortie .v33-land-wall[data-wall-sides*=e]::before { right: 0; }
+.ark-live-sortie .v33-land-wall[data-wall-sides*=s]::before { bottom: 0; }
+.ark-live-sortie .v33-land-wall[data-wall-sides*=w]::before { left: 0; }
+.ark-live-sortie .ark-world-viewport:is([data-region=garden],[data-region=conservatory]) .v33-land-wall::before {
+  background: linear-gradient(149deg,#657251a1,#292a22ac 68%,#121b1fe8),url(/assets/field/world_ground.png) 64% 33% / 320%;
+  border: 1px solid #61766375;
+  box-shadow: inset 0 7px #a9ac713d,inset 0 -9px #161f21,3px 6px 5px #071013ad;
+}
+.ark-live-sortie .ark-world-viewport:is([data-region=garden],[data-region=conservatory]) .v33-land-wall::after {
+  inset: 9% 11% 12%;
+  background: radial-gradient(ellipse at 20% 12%,#84a46d76,transparent 29%),linear-gradient(30deg,transparent 48%,#151c19ab 49% 51%,transparent 52%);
+}
+.ark-live-sortie .ark-field-atmosphere { box-shadow: inset 0 0 44px 12px #081016ba; }
+.ark-live-sortie .v42-field-ledger { background: none; border: 0; border-bottom: 1px solid var(--field-border); padding: 5px 0; }
+.ark-live-sortie .v42-field-ledger-title > span { display: none; }
+.ark-live-sortie .v42-field-ledger-items { gap: 3px; }
+.ark-live-sortie .v42-field-ledger-items > span { padding: 5px 7px; background: #202825; border-color: #38443d; }
+
+.ark-live-sortie .ark-field-motes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  overflow: hidden;
+}
+.ark-field-motes i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #bcdbb6;
+  box-shadow: 0 0 6px #a7d5a8;
+  animation: ark-drift-mote 8s linear infinite;
+}
+.ark-field-motes i:nth-child(1) { left: 19%; bottom: 26%; animation-delay: -2s; }
+.ark-field-motes i:nth-child(2) { left: 43%; bottom: 15%; animation-delay: -5s; }
+.ark-field-motes i:nth-child(3) { left: 69%; bottom: 24%; animation-delay: -3s; }
+.ark-field-motes i:nth-child(4) { left: 87%; bottom: 44%; animation-delay: -7s; }
+.ark-live-sortie .ark-pursuit-edge {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  box-shadow: inset 0 0 44px 4px #e9464a62;
+  border: 1px solid #ef727d72;
+  animation: ark-pursuit-breath 1.15s ease-in-out infinite alternate;
+}
+.ark-live-sortie .ark-moving-threat[data-chasing=true] .ark-field-pixel-sprite {
+  animation: ark-live-stalker-stride .24s steps(4,end) infinite;
+  transform-origin: 50% 80%;
+}
+.ark-live-sortie .v91-route-animal[data-arrived=true] .ark-field-pixel-sprite { animation: ark-live-animal-dash .26s ease-out both; }
+@keyframes ark-drift-mote { 0%,100% { translate: 0 8px; opacity: 0; } 22%,67% { opacity: .38; } 99% { translate: 34px -55px; opacity: 0; } }
+@keyframes ark-pursuit-breath { from { opacity: .4; } to { opacity: .84; } }
+@keyframes ark-live-stalker-stride { 0%,100% { transform: translateY(0) scale(1.06,.94); } 50% { transform: translateY(-5px) scale(.96,1.06); } }
+@keyframes ark-live-animal-dash { from { transform: translateY(-5px) scale(1.12,.93); } to { transform: none; } }
+
+@media (max-width: 900px) {
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout { grid-template-columns: minmax(0,1fr) minmax(160px,32%) !important; }
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v33-theater { grid-column: 1 !important; grid-row: 1 !important; }
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v33-side-console { grid-column: 2 !important; grid-row: 1 / span 2 !important; }
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v44-specimen-column { grid-column: 1 !important; grid-row: 2 !important; }
+}
+@media (max-width: 580px) {
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout { grid-template-columns: minmax(0,1fr) !important; }
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v33-side-console { grid-column: 1 !important; grid-row: 2 !important; }
+  .v71-field.v33-expedition.ark-live-sortie .v33-mission-layout > .v44-specimen-column { grid-column: 1 !important; grid-row: 3 !important; }
+  .ark-live-sortie .ark-route-minimap { width: min(100%,200px); }
+  .ark-live-sortie .v33-map-bottom > span:first-child { display: none; }
+  .ark-live-resources { gap:6px; font-size:11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ark-field-motes { display: none; }
+  .ark-live-sortie :is(.ark-pursuit-edge,.ark-moving-threat .ark-field-pixel-sprite,.v91-route-animal .ark-field-pixel-sprite) { animation: none !important; }
+}

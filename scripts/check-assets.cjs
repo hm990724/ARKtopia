@@ -16,6 +16,9 @@ const { GAME_EVENT_ART_ORDER, incidentArtworkCandidates, incidentArtFiles } = re
 const { staffDialogueArtworkCandidates, staffStatusPortrait } = require('../src/lib/character-art.ts');
 const { specs } = require('../src/lib/sim.ts');
 const { animalSprite } = require('../src/lib/animal-art.ts');
+const { hiddenPhotoArt } = require('../src/lib/story-art.ts');
+const { photoRecords } = require('../src/lib/origin-zero.ts');
+const { fieldEvents } = require('../src/lib/field-events.ts');
 let issues = 0;
 let checked = 0;
 
@@ -38,6 +41,11 @@ function check(relative, label, required = true) {
 }
 
 const crew = ['rabbit', 'fox', 'deer', 'wolf'];
+for(const art of new Set(fieldEvents.flatMap(event=>[event.art,...event.options.flatMap(option=>option.resultArt?[option.resultArt]:[])])))check(art.replace(/^\/assets\//,''),'field encounter art');
+check('field/objects/spore-colony.webp','map spore colony');
+check('field/objects/supply-crate-open.webp','field crate opening frame');
+for(const [index] of photoRecords.entries())check(hiddenPhotoArt(index+1).replace(/^\/assets\//,''),`hidden photo ${index+1}`);
+for(const file of ['sanctuary','gate','laboratory'])check(`backgrounds/${file}.webp`,`base background · ${file}`);
 for (const [id, file] of [
   ['protagonist', 'characters/protagonist_smile.png'],
   ['EVE', 'characters/eve_smile.png']

@@ -203,6 +203,21 @@ function chooseStep(state:HuntState):number{
  return scored[0].cell;
 }
 function finishPenalty(state:HuntState){switch(state.species){case 'rabbit':return {...nil};case 'fox':return {...nil,parts:1};case 'crow':return {...nil,parts:1};case 'deer':return {...nil,threat:7};case 'owl':return {...nil,threat:3};case 'otter':return {...nil,food:2};case 'axolotl':return {...nil,infection:9};case 'moth':return {...nil,threat:4};case 'wolf':return {...nil,hp:22,threat:8};case 'lynx':return {...nil,hp:17};case 'mutant':return {...nil,hp:31,infection:8};case 'specter':return {...nil,threat:6};case 'chimera':return {...nil,hp:26,infection:12};}}
+export function huntTraitTurns(tutorial:boolean):readonly number[]{
+ return tutorial?[3,6,9]:[5,10,15];
+}
+
+function earnHuntTrait(hunt:HuntState,position:number,size:number):string{
+ const index=huntTraitTurns(hunt.tutorial).indexOf(hunt.turn);
+ if(index<0)return '';
+ const alreadyKnown=hunt.revealed[index];
+ hunt.revealed[index]=true;
+ hunt.trailZone=Math.floor(Math.floor(position/size)/2)*(size/2)+Math.floor((position%size)/2);
+ hunt.trailTurn=hunt.turn;
+ const clue=alreadyKnown?'':`행동 특성 해독: ${HUNT_TRAITS[hunt.species].hints[index]} `;
+ return ` · ${clue}새 흔적이 2×2 풀숲으로 좁혀졌습니다.`;
+}
+
 export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
  const size=huntSize(raw),half=size/2;
  const unchanged: HuntResult={state:raw,changed:false,won:false,lost:false,penalty:nil};
@@ -210,7 +225,7 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
  if(action.type==='search'||action.type==='net'||['bait','sound','light','barrier'].includes(action.type)){
   if(!Number.isInteger(action.cell)||action.cell!<0||action.cell!>=size*size)return unchanged;
  }
- if(action.type==='search'&&!raw.tutorial&&action.cell===raw.position&&Object.hasOwn(raw.searchedAt??{},String(action.cell)))action={...action,type:'net',method:'net',aim:0};
+ if(action.type==='search'&&action.cell===raw.position&&(raw.tutorial?raw.lastSearch?.found&&raw.lastSearch.cell===action.cell:Object.hasOwn(raw.searchedAt??{},String(action.cell))))action={...action,type:'net',method:'net',aim:0};
  const current={...raw,objects:raw.objects.map(x=>({...x})),revealed:[...raw.revealed],
   searchedAt:{...(raw.searchedAt??{})},observations:{...(raw.observations??{})},lastSearch:raw.lastSearch??null,habits:{...raw.habits},log:[...raw.log]};
  let text='',kind:HuntLog['kind']='event';
@@ -233,7 +248,7 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
    if(current.calmProgress>=(dangerous?3:2)){current.actions--;current.turn++;current.lastCommand='net';current.selectedCell=target;return capture('교감과 진정을 거쳐 개체가 스스로 접근했습니다. 안전하게 보호 이송합니다.','calm');}
    current.searchedAt[String(current.position)]=current.turn+1;current.actions--;current.turn++;current.lastCommand='net';current.selectedCell=target;
    if(current.actions<=0){current.outcome='escaped';current.resultText='진정 도중 작전 시간이 소진되었습니다.';return {state:msg(current,current.resultText,'error'),changed:true,won:false,lost:true,penalty:finishPenalty(current)};}
-   return {state:msg(current,'개체가 머물며 경계를 풀고 있습니다. 같은 위치에서 다시 천천히 접근하세요.','hint'),changed:true,won:false,lost:false,penalty:nil};
+   return {state:msg(current,'개체가 머물며 경계를 풀고 있습니다. 같은 위치에서 다시 천천히 접근하세요.'+earnHuntTrait(current,current.position,size),'hint'),changed:true,won:false,lost:false,penalty:nil};
   }
   current.calmProgress=0;current.fear=Math.min(100,current.fear+9);text='개체가 접근을 거부했습니다. 실제 위치를 확인하고 청음·대기로 경계를 낮추세요.';kind='warning';
  }else if(action.type==='net'){
@@ -265,15 +280,10 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   // Never expose global footprints/shaking: only the selected square is sampled.
   current.observations[String(searchedCell)]={kind:evidence,turn:current.turn};
   current.lastSearch={cell:searchedCell,found:searchedCell===current.position,turn:current.turn+1};
-  if(action.cell===current.position&&!current.tutorial){
+  if(action.cell===current.position){
    current.actions--;current.turn++;current.selectedCell=searchedCell;current.lastCommand='search';current.fear=Math.min(100,current.fear+3);
    if(current.actions<=0){current.outcome='escaped';current.resultText='개체를 찾았지만 포획 행동이 남지 않았습니다.';return {state:msg(current,current.resultText,'error'),changed:true,won:false,lost:true,penalty:finishPenalty(current)};}
-   return {state:msg(current,'개체 발견! 보이는 개체를 다시 클릭하면 직접 그물을 던집니다. 다른 전술도 선택할 수 있습니다.','hint'),changed:true,won:false,lost:false,penalty:nil};
-  }
-  if(action.cell===current.position){
-   current.actions--;current.turn++;current.outcome='caught';current.selectedCell=action.cell!;current.lastCommand='search';
-   current.resultText=current.tutorial?'풀숲에서 토끼를 발견했습니다. EVE의 첫 구조 보정이 활성화됩니다.':'풀숲을 젖히자 개체의 모습이 드러났습니다. 숨은 위치를 정확히 찾아 보호 이송합니다.';
-   return {state:msg(current,current.resultText,'hint'),changed:true,won:true,lost:false,penalty:nil};
+   return {state:msg(current,'개체 발견! 보이는 개체를 다시 클릭하면 직접 그물을 던집니다. 다른 전술도 선택할 수 있습니다.'+earnHuntTrait(current,current.position,size),'hint'),changed:true,won:false,lost:false,penalty:nil};
   }
   current.fear+=8;current.misses++;
   if(evidence==='footprint'){text='도트 발자국 발견. 개체가 이곳에 있었던 것은 이전 턴입니다. 이미 다른 칸으로 이동했을 수 있습니다.';kind='hint';}
@@ -282,7 +292,7 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   // A scan now returns a coarse distance band from the moment of inspection.
   // It is not a guaranteed future position: the creature moves immediately afterward.
   const distance=huntDistance(searchedCell,current.position,size);
-  text+=' · 수색 음향: '+(distance<=2?'근접 신호 (당시 2칸 이내)':distance<=4?'중거리 신호':'먼 거리 신호')+'. 다음 턴에는 위치가 바뀝니다.';
+  text+=' · 수색 음향: '+(distance<=2?'근접 신호 (당시 2칸 이내)':distance<=4?'중거리 신호':'먼 거리 신호')+'.';
  }else if(action.type==='wait'){
   text='바람이 지나갔습니다. 개체가 움직이고 새로운 발자국이 남습니다.';
  }else if(action.type==='barrier'||action.type==='bait'||action.type==='sound'||action.type==='light'){
@@ -305,7 +315,9 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
  }
  current.actions--;current.turn++;current.lastCommand=action.type;current.selectedCell=action.cell??null;
  const from=current.position;
- const next=current.tutorial&&current.species==='rabbit'?current.position:chooseStep(current);
+ const cautiousRabbit=current.tutorial&&current.species==='rabbit';
+ const reactsToBait=current.objects.some(obj=>obj.kind==='bait'&&obj.life>0&&huntDistance(from,obj.cell,size)<=5&&rate(current,'bait')>0);
+ const next=cautiousRabbit&&!reactsToBait?from:chooseStep(current);
  current.previous=from;current.position=next;
  current.trail=[...(current.trail??[]),{cell:from,turn:current.turn}].filter(t=>current.turn-t.turn<=6);
  current.footprints=[...new Set(current.trail.map(t=>t.cell))];
@@ -331,18 +343,8 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   text=`저주파 청음 결과: ${bearing}에서 움직임 포착. 지도에서 강조된 ${half}×${half} 구역은 이 턴의 추정 영역입니다. 최대 2턴 동안 참고하세요.`;
   kind='hint';
  }
- // Every fifth spent action earns a real clue and a small search area. The
- // snapshot is AFTER movement and valid for the next action only, never a live marker.
- const tutorialRevealTurns=current.tutorial?[3,6,9]:[5,10,15];
- if(tutorialRevealTurns.includes(current.turn)){
-  const index=tutorialRevealTurns.indexOf(current.turn);
-  current.revealed[index]=true;
-  current.trailZone=Math.floor(Math.floor(next/size)/2)*(size/2)+Math.floor((next%size)/2);
-  current.trailTurn=current.turn;
-  const note=HUNT_TRAITS[current.species].hints[index];
-  text+=` · 추적 성과 ${index+1}/3: ${note} 새 흔적이 2×2 풀숲으로 좁혀졌습니다. 다음 행동에 그물을 던지세요!`;
-  kind='hint';
- }
+ const earnedClue=earnHuntTrait(current,next,size);
+ if(earnedClue){text+=earnedClue;kind='hint';}
  current.objects=current.objects.map(o=>({...o,life:o.life-1})).filter(o=>o.life>0);
  // Predator escalation is signalled before high-damage failure, never an invisible instant hit.
  const dangerous=['wolf','lynx','mutant','chimera'].includes(current.species);
@@ -352,11 +354,6 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
  if(action.type==='wait'&&current.species==='lynx')current.predator=Math.max(0,current.predator-12);
  if(dangerous&&current.predator>=60&&current.actions>0){text+=' EVE 경보: 포식자가 담당자님을 역추적하고 있습니다. 남은 행동이 적습니다.';kind='warning';}
  if(current.actions<=0){
-  if(current.tutorial){
-   // Explicit scripted tutorial guarantee, cannot be exploited in ordinary hunts.
-   current.outcome='caught';current.resultText='최초 구조용 보정 절차 완료. EVE가 위치를 확정해 흰 토끼를 안전하게 확보했습니다.';
-   return {state:msg(current,current.resultText,'hint'),changed:true,won:true,lost:false,penalty:nil};
-  }
   current.outcome='escaped';const penalty=finishPenalty(current);
   current.resultText=`${HUNT_TRAITS[current.species].title} · 추적 기회를 모두 소비했습니다. ${HUNT_TRAITS[current.species].risk}.`;
   return {state:msg(current,current.resultText,'error'),changed:true,won:false,lost:true,penalty};

@@ -8,9 +8,9 @@ test.beforeEach(async ({page})=>{
  await page.addLocatorHandler(page.locator('.v44-story-overlay'),async()=>{await page.locator('.v44-story-overlay').getByRole('button',{name:/스킵|건너/}).click()});
  await page.goto('/');
 });
-test('DAY 003 AP 0 -> supply screen (no date or AP spent)',async({page})=>{
- await page.getByRole('button',{name:'보급',exact:true}).click();
- await expect(page.getByRole('heading',{name:'보급 · 전력 · 시설 정비'})).toBeVisible();
+test('DAY 003 AP 0 -> upgrades screen (no date or AP spent)',async({page})=>{
+ await page.getByRole('button',{name:'강화',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'기지 강화 · 시설 복구'})).toBeVisible();
  const state=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
  expect(state.day).toBe(3);expect(state.ap).toBe(0);
 });

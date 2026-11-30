@@ -5,7 +5,7 @@ import {Swords,Shield,ShieldHalf,Cross,Radio,Users,Footprints,AlertTriangle} fro
 import {gameplayArt} from '@/lib/gameplay-art';
 import {createPortal} from 'react-dom';
 import type {V10} from '@/lib/game-v10';
-import {combatBlock,fieldEnemyClue,combatRoundLimit,escapeChance,resolveCombat,combatTurnFeedback,type CombatAction,baseUpgrades,upgradeLevel,upgradeMaxLevel,upgradeBlock,upgradeCost,type UpgradeId} from '@/lib/field-combat';
+import {combatBlock,combatPulseCost,fieldEnemyClue,combatRoundLimit,escapeChance,resolveCombat,combatTurnFeedback,type CombatAction,baseUpgrades,upgradeLevel,upgradeMaxLevel,upgradeBlock,upgradeCost,type UpgradeId} from '@/lib/field-combat';
 import {CREW_PROFILES,canWolfLastStand,type CrewId} from '@/lib/crew';
 import {combatStaffSprite} from '@/lib/character-art';
 import RangerSprite from './RangerSprite';
@@ -21,13 +21,13 @@ export function CombatPanel({state,onAction}:{state:V10;onAction:CombatHandler})
  return <CombatArena state={state} onAction={onAction}/>;
 }
 const actionDeck=[
- {id:'strike',label:'제압봉 타격',hint:'ST -2 · 직접 공격',icon:Swords,tone:'attack',key:'1'},
- {id:'guard',label:'방어',hint:'ST -2 · 방호 자세',icon:Shield,tone:'defense',key:'2'},
- {id:'cover',label:'엄폐',hint:'ST -2 · 장애물 이용',icon:ShieldHalf,tone:'defense',key:'3'},
- {id:'heal',label:'응급 치료',hint:'응급 키트 1회',icon:Cross,tone:'utility',key:'4'},
- {id:'pulse',label:'EVE 펄스',hint:'전력 -3 · 출격당 1회',icon:Radio,tone:'utility',key:'5'},
- {id:'support',label:'동행 지원',hint:'출격당 1회',icon:Users,tone:'utility',key:'6'},
- {id:'retreat',label:'도망',hint:'실패 시 적 행동 발생',icon:Footprints,tone:'escape',key:'7'}
+ {id:'strike',label:'제압봉 타격',hint:'핵 타격 · 경직 또는 준비 동작에 강함',icon:Swords,tone:'attack',key:'1'},
+ {id:'guard',label:'방어',hint:'돌진과 휩쓸기에 대응',icon:Shield,tone:'defense',key:'2'},
+ {id:'cover',label:'엄폐',hint:'분사와 폭발에 대응',icon:ShieldHalf,tone:'defense',key:'3'},
+ {id:'heal',label:'응급 치료',hint:'키트 1회 · 방호 최대 +24',icon:Cross,tone:'utility',key:'4'},
+ {id:'pulse',label:'EVE 펄스',hint:'공격 차단 · 출동당 1회',icon:Radio,tone:'utility',key:'5'},
+ {id:'support',label:'동행 지원',hint:'동행 직무 효과 · 출동당 1회',icon:Users,tone:'utility',key:'6'},
+ {id:'retreat',label:'도망',hint:'실패 시 반격 위험',icon:Footprints,tone:'escape',key:'7'}
 ] as const;
 type TurnPreview={action:CombatAction;before:V10;after:V10;feedback:ReturnType<typeof combatTurnFeedback>};
 function CombatGauge({label,value,max=100,kind}:{label:string;value:number;max?:number;kind:'enemy'|'operator'|'mind'|'stamina'|'infection'|'power'}){
@@ -72,15 +72,19 @@ function CombatArena({state,onAction}:{state:V10;onAction:CombatHandler}){
  <i className="ark-battle-hit-overlay" aria-hidden="true"/><span className="ark-battle-stage-label">{turn?(impact?fx?.defeated?'위협 격퇴':fx?.escaped?'도주 성공':fx?.fatal?'생체 신호 위급':'대응 결과 확인':'행동 실행 중'):'행동 대기'}</span></div>
  {critical&&<div className="ark-battle-critical" role="status"><AlertTriangle size={15}/> {integrity<=30?'방호 내구 위험':'관리자 정신력 위험'}{integrity<=30&&display.mind<=30?' · 정신력 위험':''}</div>}
  <div className="ark-battle-secondary"><CombatGauge label="정신력" value={display.mind} kind="mind"/><CombatGauge label="현장 ST" value={display.stamina} kind="stamina"/><CombatGauge label="전력" value={display.power} kind="power"/><CombatGauge label="감염" value={display.infection} kind="infection"/></div>
- <div className="ark-battle-observe" id="v74-combat-intent"><small>{turn?'ACTION RESOLUTION':'OBSERVATION / 관찰'}</small><p>{turn?(impact?turn.after.lastOutcome:'행동 수행 중…'):fieldEnemyClue(b)}{!turn&&b.stagger?' · 균형이 무너졌다.':''}</p></div>
- <div className="ark-battle-deck" aria-label="전투 행동" aria-busy={!!turn}>{actionDeck.map(item=>{const blocked=combatBlock(state,item.id),Icon=item.icon;return <button type="button" key={item.id} data-tone={item.tone} data-selected={activeAction===item.id} disabled={!!turn||!!blocked} onClick={()=>act(item.id)} title={blocked??item.label}><span className="ark-battle-key">{item.key}</span><Icon size={22} aria-hidden="true"/><span className="ark-battle-card-copy"><b>{item.label}</b><small>{blocked??item.hint}</small>{item.id==='retreat'&&<span className="ark-battle-escape"><span>도주 성공률 {escapeChance(state)}%</span><i><em style={{width:escapeChance(state)+'%'}}/></i></span>}</span></button>})}</div>
+ <div className="ark-battle-observe" id="v74-combat-intent"><div className="ark-battle-intent-head"><small>{turn?'행동 결과':b.stagger?'경직 중':'적의 움직임'}</small><span>행동당 ST −{Math.min(2,Math.max(0,state.stamina-1))} <span className="ark-battle-shortcuts">· 단축키 1–7</span></span></div><p>{turn?(impact?turn.after.lastOutcome:'행동 수행 중…'):fieldEnemyClue(b)}{!turn&&b.stagger?' · 균형이 무너졌다.':''}</p></div>
+ <div className="ark-battle-deck" aria-label="전투 행동" aria-busy={!!turn}>{actionDeck.map(({id,label,hint,key,tone,icon:Icon})=>{
+  const blocked=combatBlock(state,id);
+  const details=id==='pulse'?`전력 −${combatPulseCost(b.mutantVariant)} · ${hint}`:hint;
+  return <button type="button" key={id} data-tone={tone} data-selected={activeAction===id} aria-keyshortcuts={key} disabled={!!turn||!!blocked} onClick={()=>act(id)} title={blocked??details}><span className="ark-battle-key" aria-hidden="true">{key}</span><Icon size={20} aria-hidden="true"/><span className="ark-battle-card-copy"><b>{label}</b><small>{blocked??details}</small>{id==='retreat'&&<span className="ark-battle-escape"><span>도주 성공률 {escapeChance(state)}%</span><i><em style={{width:escapeChance(state)+'%'}}/></i></span>}</span></button>;
+ })}</div>
  {companions.length>0&&<div className="ark-combat-team" aria-label="동행 직원 상태">{companions.map(id=>{const member=state.crew!.members.find(m=>m.id===id)!;const mood=member.mind<35?'critical':member.mind<62?'anxious':'neutral';return <figure className="v74-combat-companion ark-combat-support-card" key={id}><img src={combatStaffSprite(id)} alt=""/><figcaption>{CREW_PROFILES[id].post} · HP {member.hp}/100 · 정신 {member.mind}% · {mood==='critical'?'위기':mood==='anxious'?'불안':'안정'}</figcaption></figure>})}</div>}
  {canWolfLastStand(state)&&<button type="button" className="origin-sacrifice" disabled={!!turn} onClick={()=>onAction('wolf-last-stand')}>경비관의 마지막 엄호 요청 · 영구 이탈</button>}
  <details className="ark-battle-history"><summary>전투 기록 · 최근 {b.log.length}건</summary>{b.log.map((line,i)=><p key={i}>{line}</p>)}</details>
  </section></div>,document.body);
 }
 
-export function BaseUpgrades({state,onUpgrade}:{state:V10;onUpgrade:(id:UpgradeId)=>void}){return <section className="v90-upgrade-workbench" aria-label="기지 단계 강화"><h3>회수한 자재로 기지 강화</h3><p>현장 고철 → 시설 강화 → 다음 탐사와 야간 생존 지원. 추적망·제압봉·방호복·필터 밀폐는 5단계, 축전기·병동·포획망·스캐너는 3단계, 탐사 운영 확장은 1단계까지 강화합니다. AP 소모 없음.</p><div className="v74-upgrades">{(Object.keys(baseUpgrades) as UpgradeId[]).map(id=>{const r=baseUpgrades[id],c=upgradeCost(state,id),block=upgradeBlock(state,id);return <article key={id}><h4>{r.name} · {upgradeLevel(state,id)}/{upgradeMaxLevel(id)}</h4><p>{r.effect}</p><p>고철 {c.scrap} · 부품 {c.parts} · 전력 {c.power}</p><button disabled={!!block} onClick={()=>onUpgrade(id)}>{block??'다음 단계 강화'}</button></article>})}</div></section>}
+export function BaseUpgrades({state,onUpgrade}:{state:V10;onUpgrade:(id:UpgradeId)=>void}){return <section className="v90-upgrade-workbench" aria-label="기지 단계 강화"><h3>회수한 자재로 기지 강화</h3><p>현장 고철로 탐사와 방어 설비를 강화합니다. AP 소모 없음.</p><div className="v74-upgrades">{(Object.keys(baseUpgrades) as UpgradeId[]).map(id=>{const r=baseUpgrades[id],c=upgradeCost(state,id),block=upgradeBlock(state,id);const icon=({relay:'power',battery:'battery',clinic:'medicine',net:'parts',suit:'filter',scanner:'clue',sortie:'room',baton:'parts',filterseal:'filter'} as Record<UpgradeId,string>)[id];return <article key={id}><img className="ark-upgrade-icon" src={`/assets/items/${icon}.svg`} alt=""/><h4>{r.name} · {upgradeLevel(state,id)}/{upgradeMaxLevel(id)}</h4><p>{r.effect}</p><p>고철 {c.scrap} · 부품 {c.parts} · 전력 {c.power}</p><button disabled={!!block} onClick={()=>onUpgrade(id)}>{block??'다음 단계 강화'}</button></article>})}</div></section>}
 /** The choice shows its reaction before proceeding; keyboard and reduced-motion users can continue explicitly. */
 export function ReactionStage({src,label,responding}:{src:string;label:string;responding:boolean}){return <div className={'v74-reaction-stage'+(responding?' is-responding':'')} aria-label="개체 반응 관찰"><img src={src} alt="관찰 중인 개체"/><i aria-hidden="true"/><span role="status">{label}</span></div>}
 

@@ -92,9 +92,9 @@
  .v71-hunt-loop {font-size:10px;gap:4px}.v71-hunt-loop strong {width:100%;margin:0}
 }
 @media(prefers-reduced-motion:reduce){.v71-field * {animation:none!important;transition:none!important}}
-.v71-containment>.section-title {background:linear-gradient(90deg,#171622ef,#17162288),url('/assets/backgrounds/bg_containment.png') center 40%/cover;padding:20px;border:1px solid #677b70;min-height:130px}
-.v71-headquarters {background:linear-gradient(#171622d9,#171622f7 500px),url('/assets/backgrounds/bg_headquarters.png') center top/100% auto no-repeat}
-.v71-origin-lab {background:linear-gradient(#171622e8,#171622f9 500px),url('/assets/backgrounds/bg_origin_lab.png') center top/100% auto no-repeat}
+.v71-containment>.section-title {background:linear-gradient(90deg,#171622ef,#17162288),url('/assets/backgrounds/sanctuary.webp') center 40%/cover;padding:20px;border:1px solid #677b70;min-height:130px}
+.v71-headquarters {background:linear-gradient(#171622d9,#171622f7 500px),url('/assets/backgrounds/gate.webp') center top/100% auto no-repeat}
+.v71-origin-lab {background:linear-gradient(#171622e8,#171622f9 500px),url('/assets/backgrounds/laboratory.webp') center top/100% auto no-repeat}
 .v71-story-archive {margin:18px 0;border:1px solid #776b79;padding:12px}
 .v71-story-archive summary {cursor:pointer;color:#e6cfa5;padding:4px}
 .v71-story-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-top:12px}
@@ -115,7 +115,7 @@
  .v71-field .v71-hunt-loop span {padding:2px 5px}
 }
 @media(max-width:700px){.v71-field.v33-expedition.v33-is-hunt .v33-map-frame {overflow:auto!important}}
-.v71-cctv-memory {display:flex;gap:14px;align-items:center;padding:12px;margin-bottom:12px;border:1px solid #817787;background:linear-gradient(90deg,#211e2cf0,#211e2cbd),url('/assets/backgrounds/bg_containment.png') center/cover}
+.v71-cctv-memory {display:flex;gap:14px;align-items:center;padding:12px;margin-bottom:12px;border:1px solid #817787;background:linear-gradient(90deg,#211e2cf0,#211e2cbd),url('/assets/backgrounds/sanctuary.webp') center/cover}
 .v71-cctv-memory>img {width:70px;height:100px;object-fit:contain;image-rendering:pixelated}
 .v71-cctv-memory h3,.v71-cctv-memory p {margin:5px 0}.v71-cctv-memory small {color:#b6c5bf}
 .v71-cctv-memory button {min-height:44px;padding:6px 12px;color:#f3e4c9;border:1px solid #a99789;background:#393142}

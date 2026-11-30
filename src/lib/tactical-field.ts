@@ -13,12 +13,20 @@ export const FIELD_START=14;
 export const FIELD_EXIT=20;
 export type FieldTile='empty'|'wall'|'track'|'cache'|'hazard'|'signal'|'animal'|'exit';
 export type Pace='quiet'|'normal'|'fast';
-export type FieldTutorialStep='choose-quiet'|'move-quiet'|'choose-walk'|'move-walk'|'choose-run'|'move-run'|'flashlight'|'filter'|'spore'|'cache'|'complete';
+export type FieldTutorialStep='choose-quiet'|'move-quiet'|'choose-walk'|'move-walk'|'choose-run'|'move-run'|'listen-animal'|'listen-animal-result'|'listen-exit'|'listen-exit-result'|'listen-threat'|'listen-threat-result'|'flashlight'|'flashlight-result'|'filter'|'filter-result'|'spore-observe'|'spore'|'cache'|'supply-choice'|'complete';
+
+export const fieldListeningLessons=[
+ {kind:'animal',step:'listen-animal',result:'listen-animal-result',next:'listen-exit',title:'생체 청음',situation:'풀숲에서 바스락 소리가 나지만 동물은 보이지 않습니다. 이럴 때 생체 청음으로 가까운 생체 신호를 찾으세요.',explain:'민트색 화살표가 가장 가까운 생체 신호의 대략적인 방향을 가리킵니다. 그쪽으로 이동해 흔적을 찾고, 움직인 뒤에는 다시 들어 보세요.'},
+ {kind:'exit',step:'listen-exit',result:'listen-exit-result',next:'listen-threat',title:'귀환 유도음',situation:'물자를 챙기고 돌아가려는데 어둠 속에서 출구가 보이지 않습니다. 귀환 유도음으로 출구 쪽을 확인하세요.',explain:'노란 화살표는 정식 귀환 지점 쪽을 가리킵니다. 벽을 통과하는 경로 안내는 아니므로, 그 방향에서 열린 길을 찾으세요.'},
+ {kind:'threat',step:'listen-threat',result:'listen-threat-result',next:'flashlight',title:'위협 청음',situation:'EVE가 담장 너머의 무거운 발소리를 재생합니다. 괴생명체가 보이지 않는데 접근하는 소리가 들리면 위협 청음을 사용하세요.',explain:'붉은 화살표는 발소리가 들린 쪽입니다. 그쪽으로 달리면 더 쉽게 들킬 수 있으니, 반대쪽으로 조용히 빠지거나 벽 뒤에 숨으세요. 이번 신호는 실습용입니다.'}
+] as const;
+export function isThreatListeningDrill(f:FieldState){return f.tutorialStep==='listen-threat'||f.tutorialStep==='listen-threat-result';}
 export type RoamingEnemy='slime'|'echo'|'mutant';
-export type FieldChoice={id:string;kind:'cache'|'signal'|'hazard';title:string;description:string;danger:number;reward:number};
+export type FieldChoice={id:string;kind:'cache'|'signal'|'hazard';title:string;description:string;danger:number;reward:number;eventId?:string};
+type WildlifeFootstep={cell:number;next:number;order?:number;tick?:number};
 export type FieldThreat={position:number;alert:number;mode:'search'|'closing';kind?:RoamingEnemy;mutantVariant?:number;origin?:number;lastSeen?:number;stage?:'patrol'|'investigate'|'alerted'|'chase'|'search'|'retreat';ticks?:number;warningTicks?:number;cooldown?:number};
 export type SporeSwarm={position:number;origin:number;alert:number;target?:number;mode:'drift'|'chase'|'search';ticks:number};
-export type FieldState={region?:RegionId;facing?:'up'|'right'|'down'|'left';acoustic?:{step:number;serial:number;direction:string;range:string;pan:number;strength:number;kind:'animal'|'exit'|'threat'|'fragment'};originFragments?:Record<number,number>;lightOff?:boolean;lightSteps?:number;tutorialStep?:FieldTutorialStep;mutantNextTurn?:number;autonomousTicks?:number;sporeTicks?:number;sporeSwarm?:SporeSwarm|null;sporeSpread?:{turn:number;active:number[];cells:number[];lastGrowth?:number[]};worldShift?:{serial:number;nextStep:number;lastStep:number;notice:string};combat?:FieldCombat|null;interruptedCapture?:CaptureState|null;threat?:FieldThreat|null;mutantSpawns?:number;mutantNextStep?:number;previousPosition?:number;discovered?:number[];concealed?:boolean;tiles:FieldTile[];position:number;visited:number[];steps:number;clues:number;loot:number;noise:number;wildlifeIndex:number;wildlifeSpecies?:Record<number,AnimalId>;seenSpecies?:AnimalId[];encountered:boolean;lastEvent:string;pressure?:number;width?:number;height?:number;origin?:number;exitIndex?:number;choice?:FieldChoice|null;sortie?:number};
+export type FieldState={region?:RegionId;facing?:'up'|'right'|'down'|'left';acoustic?:{step:number;serial:number;direction:string;range:string;pan:number;strength:number;kind:'animal'|'exit'|'threat'|'fragment'};originFragments?:Record<number,number>;lightOff?:boolean;lightSteps?:number;tutorialStep?:FieldTutorialStep;mutantNextTurn?:number;autonomousTicks?:number;sporeTicks?:number;sporeSwarm?:SporeSwarm|null;sporeSpread?:{turn:number;active:number[];cells:number[];lastGrowth?:number[]};worldShift?:{serial:number;nextStep:number;lastStep:number;notice:string};combat?:FieldCombat|null;interruptedCapture?:CaptureState|null;threat?:FieldThreat|null;mutantSpawns?:number;mutantNextStep?:number;previousPosition?:number;discovered?:number[];concealed?:boolean;tiles:FieldTile[];position:number;visited:number[];steps:number;clues:number;loot:number;noise:number;wildlifeIndex:number;wildlifeSpecies?:Record<number,AnimalId>;wildlifeTrails?:Record<number,WildlifeFootstep[]>;wildlifeTurn?:number;eventHistory?:string[];unopenedCaches?:Record<number,FieldChoice>;seenSpecies?:AnimalId[];encountered:boolean;lastEvent:string;pressure?:number;width?:number;height?:number;origin?:number;exitIndex?:number;choice?:FieldChoice|null;sortie?:number};
 export type DeviceKind='cage'|'bait'|'sound'|'light'|'barrier';
 export type TacticalDevice={position:number;kind:DeviceKind};
 export type CaptureState={species:AnimalId;position:number;devices:TacticalDevice[];turn:number;fear:number;trust:number;maxTurns:number;lastEvent:string;tutorial:boolean;outcome:'playing'|'caught'|'escaped';path:number[];gate:number;prediction:number|null;confirmed:number;lastConfirmed:number|null;sealArmed:boolean;focus?:number;hunt?:HuntState;};
@@ -38,8 +46,10 @@ export const REGION_RULES:Record<RegionId,{title:string;description:string;blind
 export function fieldVision(region:RegionId,light:boolean,scanner=false,level=0){return REGION_RULES[region].blind?(light&&!scanner?2:0):scanner?(region==='tunnels'?2:3)+Math.floor(level/2):light?2:0;}
 export function acousticBearing(f:FieldState,kind:'animal'|'exit'|'threat'|'fragment'){
  const fragment=Object.keys(f.originFragments??{}).map(Number).sort((a,b)=>distance(a,f.position,fieldWidth(f))-distance(b,f.position,fieldWidth(f)))[0];
- const target=kind==='fragment'?fragment:kind==='threat'?f.threat?.position:kind==='exit'?f.exitIndex:remainingWildlife(f).sort((a,b)=>distance(a,f.position,fieldWidth(f))-distance(b,f.position,fieldWidth(f)))[0];
- if(target===undefined||target<0)return null;const w=fieldWidth(f),dx=target%w-f.position%w,dy=Math.floor(target/w)-Math.floor(f.position/w),d=Math.abs(dx)+Math.abs(dy);
+ const w=fieldWidth(f);
+ const drillTarget=Math.max(0,Math.floor(f.position/w)-2)*w+Math.min(w-1,f.position%w+2);
+ const target=kind==='fragment'?fragment:kind==='threat'?(f.threat?.position??(isThreatListeningDrill(f)?drillTarget:undefined)):kind==='exit'?f.exitIndex:remainingWildlife(f).sort((a,b)=>distance(a,f.position,w)-distance(b,f.position,w))[0];
+ if(target===undefined||target<0)return null;const dx=target%w-f.position%w,dy=Math.floor(target/w)-Math.floor(f.position/w),d=Math.abs(dx)+Math.abs(dy);
  return {step:f.steps,serial:(f.acoustic?.serial??0)+1,direction:d===0?'현재 위치':(dy<0?'북':dy>0?'남':'')+(dx<0?'서':dx>0?'동':'')+'쪽',range:d<=2?'근거리':d<=5?'중거리':'원거리',pan:dx===0?0:dx<0?-.85:.85,strength:Math.max(.12,1-d/18),kind};
 }
 export function metalFloor(f:FieldState,index:number){return (f.region==='rail'||f.region==='tunnels')&&hash((f.sortie??0)*7919+index*313)%100<30;}
@@ -267,8 +277,34 @@ export function advanceFieldThreat(f:FieldState,noise=f.noise,_relayLevel=0,ligh
 /** Place unique record shards on reachable empty ground, independent of ordinary loot. */
 export function placeOriginFragments(f:FieldState,ids:number[],seed:number){const w=fieldWidth(f),q=[f.position],seen=new Set(q);for(let k=0;k<q.length;k++)for(const i of [q[k]-w,q[k]+w,q[k]-1,q[k]+1])if(adjacentField(q[k],i,w,f.tiles.length)&&f.tiles[i]!=='wall'&&!seen.has(i)){seen.add(i);q.push(i);}const candidates=q.filter(i=>i!==f.position&&i!==f.wildlifeIndex&&f.tiles[i]==='empty'&&distance(i,f.position,w)>=2).sort((a,b)=>hash(seed+a*313)-hash(seed+b*313));const fallback=q.filter(i=>i!==f.position&&f.tiles[i]!=='animal'&&f.tiles[i]!=='exit'&&!candidates.includes(i));const pool=[...candidates,...fallback];f.originFragments={};ids.forEach((id,i)=>{if(pool[i]!==undefined)f.originFragments![pool[i]]=id;});}
 export function remainingWildlife(f:FieldState):number[]{return f.tiles.flatMap((tile,i)=>tile==='animal'?[i]:[]);}
-export function createField(day:number,region:RegionId,sortie=0,guided=day===1&&region==='garden',maxAnimals=3):FieldState {
- const dims=fieldDimensions(region),width=dims.width,height=dims.height,size=width*height;
+export function advanceFieldWildlife(f:FieldState,lessonTarget?:number) {
+ const width=fieldWidth(f);
+ const turn=f.wildlifeTurn=(f.wildlifeTurn??0)+1;
+ const trails=f.wildlifeTrails??={};
+ for(const from of remainingWildlife(f)){
+  if(lessonTarget===undefined&&turn%2===0&&distance(from,f.position,width)<=1)continue;
+  const trail=trails[from]??[];
+  const candidates=[from-width,from+1,from+width,from-1].filter(cell=>
+   (lessonTarget===undefined||cell===lessonTarget)&&adjacentField(from,cell,width,f.tiles.length)&&f.tiles[cell]==='empty'&&cell!==f.origin&&cell!==f.position&&f.originFragments?.[cell]===undefined&&!f.sporeSpread?.cells.includes(cell)&&cell!==f.threat?.position);
+  if(!candidates.length)continue;
+  const forward=candidates.filter(cell=>cell!==trail.at(-1)?.cell);
+  const moves=forward.length?forward:candidates;
+  const to=moves[hash(from*311+turn*997+(f.sortie??0))%moves.length];
+  f.tiles[from]='empty';f.tiles[to]='animal';
+  const species=f.wildlifeSpecies?.[from];
+  if(species){delete f.wildlifeSpecies![from];f.wildlifeSpecies![to]=species;}
+  delete trails[from];
+  const order=(trail.at(-1)?.order??trail.length)+1;
+  const numbered=trail.map((step,index)=>({...step,order:step.order??order-trail.length+index}));
+  trails[to]=[...numbered,{cell:from,next:to,order,tick:turn}].slice(-5);
+  if(f.wildlifeIndex===from)f.wildlifeIndex=to;
+ }
+}
+export function createField(day:number,region:RegionId,sortie=0,guided=day===1&&region==='garden',maxAnimals=3,wide=false):FieldState {
+ const dims=fieldDimensions(region);
+ const width=wide?(guided?dims.width+2:Math.ceil(dims.width*1.5)):dims.width;
+ const height=wide&&!guided?Math.ceil(dims.height*1.25):dims.height;
+ const size=width*height;
  const seed=hash(seedFor(day,region)+sortie*7919);
  const tiles:FieldTile[]=Array(size).fill('empty');
  const startingRow=guided?2:1+(hash(seed+113)%(height-2));
@@ -288,7 +324,7 @@ export function createField(day:number,region:RegionId,sortie=0,guided=day===1&&
  // are introduced only when their tutorial beats are reached.
  if(guided)for(let i=0;i<size;i++)if(tiles[i]==='hazard'||tiles[i]==='cache'||tiles[i]==='signal')tiles[i]='empty';
  // Most early encounters sit near the protected central route. Later regions hide them farther away.
- const wildlifeCol=guided?Math.max(5,width-2):Math.min(width-2,2+hash(seed+971)%(Math.max(2,width-3)));
+ const wildlifeCol=guided?dims.width-2:Math.min(width-2,2+hash(seed+971)%(Math.max(2,width-3)));
  const wildlifeRow=guided?startingRow:Math.min(height-2,Math.max(1,startingRow+(hash(seed+1171)%3)-1));
  const wildlifeIndex=wildlifeRow*width+wildlifeCol;
  // Carve reachable corridors without opening the entire map.
@@ -304,11 +340,30 @@ export function createField(day:number,region:RegionId,sortie=0,guided=day===1&&
  // Each signal is reachable from the entry. Do not overwrite caches, hazards, or story signals.
  const reached=new Set<number>([start]),queue=[start];
  for(let i=0;i<queue.length;i++)for(const n of [queue[i]-width,queue[i]+width,queue[i]-1,queue[i]+1])if(adjacentField(queue[i],n,width,size)&&tiles[n]!=='wall'&&!reached.has(n)){reached.add(n);queue.push(n);}
- const count=guided?1:Math.min(maxAnimals,1+hash(seed+9017)%3);
+ if(wide){
+  const supplySpots=queue.filter(i=>tiles[i]==='empty'&&distance(i,start,width)>=(guided?8:5)).sort((a,b)=>hash(seed+a*109)-hash(seed+b*109));
+  const placed:number[]=[];
+  for(const i of supplySpots){
+   if(placed.length>=Math.ceil(width/3))break;
+   if(placed.some(other=>distance(i,other,width)<3))continue;
+   tiles[i]='cache';placed.push(i);
+  }
+ }
+ const count=guided?1:Math.min(maxAnimals,wide?(region==='garden'?2:3):1+hash(seed+9017)%3);
  if(count===0)tiles[wildlifeIndex]='empty';
  const pool=queue.filter(i=>i!==start&&tiles[i]==='empty'&&distance(i,start,width)>=3).sort((a,b)=>hash(seed+a*733)-hash(seed+b*733));
  const placed=count?[wildlifeIndex]:[];
- while(placed.length<count&&pool.length){const at=pool.shift()!;if(placed.some(i=>distance(i,at,width)<2))continue;tiles[at]='animal';placed.push(at);}
+ while(placed.length<count&&pool.length){
+  const at=pool.shift()!;
+  if(placed.some(i=>distance(i,at,width)<(wide?4:2)))continue;
+  tiles[at]='animal';placed.push(at);
+ }
+ if(!guided)for(const cell of placed){
+  const neighbors=[cell-width,cell+1,cell+width,cell-1].filter(next=>adjacentField(cell,next,width,size));
+  if(neighbors.some(next=>tiles[next]==='empty'))continue;
+  const path=neighbors.find(next=>tiles[next]==='cache'||tiles[next]==='signal');
+  if(path!==undefined)tiles[path]='empty';
+ }
 
  return {region,tiles,position:start,facing:'down',visited:[start],steps:0,clues:0,loot:0,noise:0,wildlifeIndex,encountered:count===0,threat:null,pressure:0,tutorialStep:guided?'choose-quiet':undefined,lastEvent:'이동키(WASD) 또는 인접 칸으로 수색하십시오. 장비가 없으면 현재 위치만 보입니다. 귀환 및 미회수 보급 신호는 탐사 중에도 변동될 수 있습니다.',width,height,origin:start,exitIndex:exit,choice:null,sortie};
 }

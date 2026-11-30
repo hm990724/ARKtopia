@@ -1,4 +1,5 @@
 import type {V10} from './game-v10';
+import {hiddenPhotoArt} from './story-art';
 import {RABBIT_CRITICAL_TREATMENT_LINE,DEER_CRITICAL_TREATMENT_LINE,FOX_CRITICAL_TREATMENT_LINE,WOLF_CRITICAL_TREATMENT_LINE,type CrewId} from './crew';
 export type StoryLine={speaker:'EVE'|'관리자'|CrewId;text:string;expression?:'neutral'|'anxious'|'critical'|'resolve';scene?:number;recordedSpeaker?:string;recordedArt?:string};
 const e=(text:string,expression:StoryLine['expression']='neutral'):StoryLine=>({speaker:'EVE',text,expression});
@@ -27,7 +28,7 @@ export function originPhotoDialogue(after:V10,number:number):StoryLine[]{
  if(number===10&&after.crew?.retired?.length)lines.push(e('이미 돌아오지 못한 직원들의 이름도 기록에 남기겠습니다. 그들을 다시 살아 있다고 부르지는 않겠습니다.','anxious'));
  if(number===10)for(const c of after.crew?.members??[])if(c.mind>0&&!after.crew?.retired.includes(c.id))lines.push({speaker:c.id,text:c.mind<35?({rabbit:RABBIT_CRITICAL_TREATMENT_LINE,fox:FOX_CRITICAL_TREATMENT_LINE,wolf:WOLF_CRITICAL_TREATMENT_LINE,deer:DEER_CRITICAL_TREATMENT_LINE} as Record<CrewId,string>)[c.id]:staffResponse[c.id],expression:c.id==='wolf'&&c.mind<35?'anxious':c.mind<35?'critical':c.mind<62?'anxious':'resolve'});
  const scene=number===7||number===10?14:number===8?15:number===9?15:number===11?16:number===12?18:undefined;
- return lines.map((line,i)=>({...line,scene:number===11&&i>=10?17:scene,recordedArt:line.recordedSpeaker&&[4,5].includes(number)?'/assets/hidden-photos/photo_0'+number+'.webp':undefined}));
+ return lines.map((line,i)=>({...line,scene:number===11&&i>=10?17:scene,recordedArt:line.recordedSpeaker&&[4,5].includes(number)?hiddenPhotoArt(number):undefined}));
 }
 export function originDialogue(before:V10,after:V10):StoryLine[]{
  const a=before.originZero,b=after.originZero;if(!b)return [];

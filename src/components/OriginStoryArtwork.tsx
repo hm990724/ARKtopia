@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import type {V10} from '@/lib/game-v10';
-import {storyArtworkCandidates} from '@/lib/story-art';
+import {hiddenPhotoArt,storyArtworkCandidates} from '@/lib/story-art';
 import StoryStill from './StoryStill';
 type Scene={id:string;show:boolean;sources:readonly string[];title:string;text:string};
 /** All archive entries reflect genuine evidence and past choices. */
@@ -18,8 +18,8 @@ export default function OriginStoryArtwork({state:s}:{state:V10}){
   cg(11,true,'기원 표식 일치','감염 판정이 아니다. 원본 개체의 식별 표식이 일치했다. 왜 본부가 집착하는지는 아직 밝혀지지 않았다.'),
   cg(12,d.route==='hq','이송된 검은 고양이','원격 기록을 되찾아야 한다. 고양이는 자동으로 돌아오지 않는다.'),
   cg(13,d.route==='shelter','비밀 격리실의 작은 생명','고양이는 아무 말도 하지 않는다. 연구를 서두를지, 이 생명을 지킬지는 관리자의 선택이다.'),
-  {id:'escape',show:d.photos>=6,sources:['/assets/cinematics/origin-zero/scene_origin_escape.png'],title:'군사 공격과 격리 붕괴',text:'전쟁이 연구 시설을 덮쳐 보존 장치와 격리가 붕괴했다. M-00과 시험 숙주들이 탈출했다.'},
-  {id:'collapse',show:d.photos>=6,sources:['/assets/cinematics/origin-zero/scene_collapse.png'],title:'무너진 도시',text:'불안정한 시험 숙주가 새로운 가상의 감염을 확산시켰다. M-00의 악의 때문이 아니다.'},
+  {id:'escape',show:d.photos>=6,sources:[hiddenPhotoArt(5)],title:'군사 공격과 격리 붕괴',text:'전쟁이 연구 시설을 덮쳐 보존 장치와 격리가 붕괴했다. M-00과 시험 숙주들이 탈출했다.'},
+  {id:'collapse',show:d.photos>=6,sources:[hiddenPhotoArt(6)],title:'무너진 도시',text:'불안정한 시험 숙주가 새로운 가상의 감염을 확산시켰다. M-00의 악의 때문이 아니다.'},
   cg(14,d.photos>=7,'인간과 동물의 관계',d.photos>=10?'일부 동물은 인간의 뇌를 보존한 숙주였다. 본부의 인력 복원 기록과 연결된다. M-00은 이 이식의 결과가 아니다.':'일부 동물에게 인간의 뇌와 기억을 보존한 기록이 확인되었다. EVE는 인력 복원 계획을 알면서도 본부 명령으로 침묵했음을 인정했다. 개별 인수 명세는 아직 해독되지 않았다.'),
   cg(15,d.photos>=8,'사진 속 아이','과학자와 딸, 그리고 검은 고양이. 오래된 사진 속 아이가 EVE와 닮아 있다.'),
   cg(16,d.photos>=11,'제000번 관리자','최초 과학자의 뇌는 동물 숙주를 거쳐 관리자 신체로 돌아왔다. 기억이 같아도 선택은 같을 필요가 없다.'),

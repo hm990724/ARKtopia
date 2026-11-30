@@ -1,0 +1,34 @@
+'use client';
+import {useState} from 'react';
+import {getNightCircuitState,nightCircuitVoltage,type V10} from '@/lib/game-v10';
+
+const colors=['#ff786e','#ffd277','#83e1a8','#79baff'];
+const names=['빨강','노랑','초록','파랑'];
+function shuffle(values:number[]){
+ for(let i=values.length-1;i>0;i--){
+  const other=Math.floor(Math.random()*(i+1));
+  [values[i],values[other]]=[values[other],values[i]];
+ }
+ return values;
+}
+
+export default function NightCircuitPanel({state,onConnect,onSpare,onClose}:{state:V10;onConnect:(wire:number,socket:number)=>void;onSpare:()=>void;onClose:()=>void}){
+ const [wires]=useState(()=>shuffle([0,1,2,3])),[sockets]=useState(()=>shuffle([1,2,3,4]));
+ const [selected,setSelected]=useState<number|null>(null);
+ const circuit=getNightCircuitState(state);
+ const locked=circuit.completed||circuit.faults>=3||state.mind<4;
+ const voltage=(wire:number)=>nightCircuitVoltage(state.day,wire);
+ return <div className="ark-night-wire-shade" role="dialog" aria-modal="true" aria-label="야간 보조회로 배선 연결">
+  <section className="ark-night-wire-modal">
+   <h3>보조회로 배선 연결</h3>
+   <p>왼쪽 선을 선택하고 오른쪽에서 같은 색 소켓을 누르세요. 네 쌍을 연결하면 전원을 넣을 수 있습니다.</p>
+   <div className="ark-wire-board ark-patch-board">
+    <div className="ark-wire-inputs">{wires.map(wire=>{const color=voltage(wire);return <button key={wire} type="button" aria-pressed={selected===wire} disabled={locked||circuit.order.includes(wire)} onClick={()=>setSelected(selected===wire?null:wire)}><i style={{background:colors[color-1]}}/>{names[color-1]} 선</button>;})}</div>
+    <svg className="ark-wire-bridge" viewBox="0 0 100 400" preserveAspectRatio="none" aria-hidden="true">{circuit.order.map(wire=>{const color=voltage(wire),start=50+wires.indexOf(wire)*100,end=50+sockets.indexOf(color)*100;return <path key={wire} pathLength="100" d={`M0 ${start} C 38 ${start}, 58 ${end}, 100 ${end}`} stroke={colors[color-1]} strokeWidth="3" vectorEffect="non-scaling-stroke" fill="none"/>;})}</svg>
+    <div className="ark-wire-inputs">{sockets.map(socket=><button key={socket} type="button" disabled={locked||selected===null||circuit.order.some(wire=>voltage(wire)===socket)} onClick={()=>{if(selected!==null)onConnect(selected,socket);setSelected(null);}}><i style={{background:colors[socket-1]}}/>{names[socket-1]} 소켓</button>)}</div>
+   </div>
+   <div className="ark-wire-status" role="status">연결 {circuit.order.length}/4 · 오류 {circuit.faults}/3 {circuit.completed?'· 정비 완료':selected!==null?`· ${names[voltage(selected)-1]} 소켓을 선택하세요.`:''}</div>
+   <div className="ark-wire-actions"><button type="button" onClick={onClose}>야간 운영으로</button><button type="button" disabled={state.parts<1||circuit.completed} onClick={onSpare}>예비 회로 장착 · 부품 1개</button></div>
+  </section>
+ </div>;
+}

@@ -104,12 +104,12 @@ export function CinematicScene({kind,onFinish}:{kind:CinematicKind;onFinish:()=>
   </div>
  </div>,document.body);
 }
-export function CrewRoster({state,onSupport,onTalk,onTreat,onReplayArrival}:{state:V10;onSupport:(id:CrewId)=>void;onTalk:(id:CrewId)=>void;onTreat:(id:CrewId,kind:'medical'|'counsel')=>void;onReplayArrival?:(id:CrewId)=>void}){
+export function CrewRoster({state,onTalk,onTreat,onReplayArrival}:{state:V10;onSupport:(id:CrewId)=>void;onTalk:(id:CrewId)=>void;onTreat:(id:CrewId,kind:'medical'|'counsel')=>void;onReplayArrival?:(id:CrewId)=>void}){
  const [selected,setSelected]=useState<CrewId|null>(null);
  const [rosterOpen,setRosterOpen]=useState(false);
  const crew=state.crew;
  const selectedMember=crew?.members.find(m=>m.id===selected);
- const used=crew?.supportDay===state.day;const retired=crew?.retired??[];
+ const retired=crew?.retired??[];
  useEffect(()=>{if(!selected)return;const close=(event:KeyboardEvent)=>{if(event.key==='Escape')setSelected(null)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[selected]);
 
  return <section className="v45-roster" aria-label="본부 파견 인력과 일일 지원">
@@ -121,7 +121,7 @@ export function CrewRoster({state,onSupport,onTalk,onTreat,onReplayArrival}:{sta
    {member&&<i className={member.mind<35?'v45-staff-danger':member.mind<62?'v45-staff-warning':'v45-staff-ok'}/>}
   </button>})}</div>
   {retired.length>0&&<div className="v49-roster-losses"><ShieldAlert size={14}/><span>시설 인력 공백 · {retired.map(id=>CREW_LOSS_EFFECTS[id].summary).join(' / ')}</span></div>}
-  <div className="v45-roster-foot"><span>{used?'오늘의 지원 완료':'공동 지원: 하루 1회'} · 탐사 동행 직원은 당일 재배치 불가</span><span>{crew?.arrivalQueue?.length?`본부 복원 대기 ${crew.arrivalQueue.length}명 · 다음 날부터 하루 1명`:crew?.members.length?'직원 선택해 대화·지원':'공명 100% · 건강한 개체를 본부 이송'}</span></div>
+  <div className="v45-roster-foot"><span>탐사 동행 직원은 당일 재배치 불가</span><span>{crew?.arrivalQueue?.length?`본부 복원 대기 ${crew.arrivalQueue.length}명 · 다음 날부터 하루 1명`:crew?.members.length?'직원을 선택해 대화·의료지원·상담':'공명 100% · 건강한 개체를 본부 이송'}</span></div>
   </div>
   {selectedMember&&selected&&createPortal(<div className="v67-staff-overlay" role="presentation" onMouseDown={(event)=>{if(event.target===event.currentTarget)setSelected(null)}}>
     <div className="v67-staff-modal" role="dialog" aria-modal="true" aria-labelledby="v67-staff-title" key={selected}>
@@ -131,12 +131,12 @@ export function CrewRoster({state,onSupport,onTalk,onTreat,onReplayArrival}:{sta
       <div className="v67-staff-mind"><span>정신 안정도</span><strong>{selectedMember.mind}<small> / 100</small></strong><div className="v60-staff-progress"><i style={{width:`${selectedMember.mind}%`}}/></div></div>
       <p className="v71-staff-trust">신뢰 {selectedMember.bond}% · {selectedMember.lastSpokenDay===state.day?'오늘 대화 완료':'대화 가능'}{(selectedMember.memoryStage??0)>0&&<><br/>{selectedMember.memoryStage===2?'자신의 보존 기록을 확인했다.':'설명할 수 없는 기억의 파편을 나눴다.'}</>}</p>
       {(state.originZero?.photos??0)>=10&&<div className="v69-staff-body-status"><span>복제 신체 안정도</span><strong>{selectedMember.stability??88}%</strong><div className="v60-staff-progress"><i style={{width:`${selectedMember.stability??88}%`,background:(selectedMember.stability??88)<35?'#e68da2':'#82c5c7'}}/></div><small>기억 잔향 {selectedMember.memoryEcho??0}% · 연결 보존 번호 {selectedMember.sourceSpecimenId??'기록 복구 중'}</small></div>}
-      <div className="ark-staff-role"><p className="v67-staff-brief">{({rabbit:'응급처치와 회복을 돕습니다.',fox:'식량과 보급품을 추가로 확보합니다.',wolf:'야간 경계와 시설 방어를 지원합니다.',deer:'오염 관리와 기록 분석을 지원합니다.'} as Record<CrewId,string>)[selected]}</p>       <button type="button" className="ark-staff-support-link" disabled={!!used||selectedMember.mind<=0||!!state.crew?.pendingTermination||!!state.run||!!state.crew?.sortieWorked?.includes(selected)} title={state.crew?.sortieWorked?.includes(selected)?'오늘 탐사 동행 완료 · 내일부터 기지 지원 가능':state.run?'탐사 진행 중에는 기지 지원 불가':undefined} onClick={()=>{setSelected(null);onSupport(selected)}}>{used?'오늘 지원 완료':'직무 지원 요청'}</button></div>
+      <div className="ark-staff-role"><p className="v67-staff-brief">{({rabbit:'응급처치와 회복을 돕습니다.',fox:'식량과 보급품을 추가로 확보합니다.',wolf:'야간 경계와 시설 방어를 지원합니다.',deer:'오염 관리와 기록 분석을 지원합니다.'} as Record<CrewId,string>)[selected]}</p></div>
       {selectedMember.mind<=28&&<div className="v45-roster-warning"><ShieldAlert size={13}/> 위험 상태 · 조속한 안정 조치가 필요합니다.</div>}
       <div className="v67-staff-action-grid ark-staff-three-actions">
-       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||(selectedMember.lastSpokenDay!==state.day&&(state.ap<1||state.food<1))} onClick={()=>{setSelected(null);onTalk(selected)}}><BookOpen size={16}/> 대화 <small>{selectedMember.lastSpokenDay===state.day?'오늘 대화 다시 보기':'마음을 나눈다'}</small></button>
-       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.medicine<1||selectedMember.lastCareDay===state.day} onClick={()=>{setSelected(null);onTreat(selected,'medical')}}><HeartPulse size={16}/> 의료 지원 <small>신체와 정신을 안정시킨다</small></button>
-       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.food<1||selectedMember.lastCounselDay===state.day} onClick={()=>onTreat(selected,'counsel')}><Brain size={16}/> 상담 <small>불안과 기억을 다독인다</small></button>
+       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||(selectedMember.lastSpokenDay!==state.day&&(state.ap<1||state.food<1))} onClick={()=>{setSelected(null);onTalk(selected)}}><BookOpen size={16}/> 대화</button>
+       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.medicine<1||selectedMember.lastCareDay===state.day} onClick={()=>{setSelected(null);onTreat(selected,'medical')}}><HeartPulse size={16}/> 의료지원</button>
+       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.food<1||selectedMember.lastCounselDay===state.day} onClick={()=>onTreat(selected,'counsel')}><Brain size={16}/> 상담</button>
       </div>
       <p className="ark-bond-perk">{selectedMember.bond>=100?'완전한 신뢰 · 직무 지원 강화 / 지원 피로 없음':selectedMember.bond>=70?'신뢰 관계 · 지원 피로 감소':'신뢰를 쌓으면 직무 지원과 안정성이 강화됩니다.'}</p>{selectedMember.lastCounselDay===state.day&&state.lastOutcome.includes('상담 완료')&&<small role="status" className="v71-staff-trust">{state.lastOutcome}</small>}{onReplayArrival&&<button type="button" className="v67-staff-replay" onClick={()=>{setSelected(null);onReplayArrival(selected)}}>도착 장면 다시 보기 <ChevronRight size={15}/></button>}
      </div>

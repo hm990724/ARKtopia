@@ -1,9 +1,10 @@
+import {fieldEventById,pickFieldEvent,supplyDrill,type FieldConsumable,type FieldEventEffect} from './field-events';
 import {mutantSecured,tickRoamingThreat,upgradeLevel,type UpgradeId} from './field-combat';
 import {regionFragments,collectOriginFragment,emptyOriginZero,ensureOriginZero,importOldOriginScans,originReadyForFinale,tickOriginDay,type OriginZeroState} from './origin-zero';
 import {emptyNarrative,ensureNarrative,type NarrativeState} from './narrative';
 import {neuralProfile} from './neural-state';
 import {emptyCrew,ensureCrew,recruitCrew,queueCrewArrival,isCrewId,crewNight,crewDissectionShock,applyCrewOpinion,applyCrewLossPenalties,queueCrewTerminations,type CrewState,type CrewId} from './crew';
-import {performHuntAction,huntSize,type HuntMode} from './hidden-hunt';
+import {performHuntAction,huntSize,newHunt,type HuntMode} from './hidden-hunt';
 import {emptyArchive,ensureArchive,noteSpeciesTrait,noteFieldAction,noteCapturedHunt,noteRescue,noteResonance,recordSpecimen,evaluateArchiveReveal,type ArchiveState} from './specimen-archive';
 import {AnimalId,AnimalState,Origin,Start,State,createGame,copy,cap,log,recalc,makeAnimal,specs,dailyWork,repair,extract,finish,isMutant,recordMutation,nightlyAnimalCondition} from './sim';
 import {applyFamiliarRoutine} from './care-interactions';
@@ -13,21 +14,23 @@ import {resolveNightWatch} from './night-watch';
 import {emptyVoice,ensureVoice,scheduleVoiceBreach,type VoiceState} from './voice-breach';
 import {tickHorror} from './horror-cases';
 import {emptyHqOrders,ensureHqOrders,tickHqOrders,registerHqSpecies,issueNextHqOrder,type HqOrderState} from './hq-orders';
-import {fieldVision,fieldWidth,acousticBearing,metalFloor,falseFieldSignal,revealField,revealFieldFlashlight,placeOriginFragments,createField,createCapture,adjacentField,fieldHasCover,fieldSporeNearby,fieldPressureGain,advanceSporeSpread,advanceFieldShift,remainingWildlife,advanceCapture,setDevice,removeDevice,markCapturePrediction,armCaptureSeal,normalizeCapture,type FieldState,type FieldChoice,type CaptureState,type DeviceKind,type Pace} from './tactical-field';
+import {fieldVision,fieldWidth,acousticBearing,metalFloor,falseFieldSignal,revealField,revealFieldFlashlight,placeOriginFragments,createField,createCapture,adjacentField,fieldHasCover,fieldSporeNearby,fieldPressureGain,advanceSporeSpread,advanceFieldShift,advanceFieldWildlife,remainingWildlife,advanceCapture,setDevice,removeDevice,markCapturePrediction,armCaptureSeal,normalizeCapture,type FieldState,type FieldChoice,type CaptureState,type DeviceKind,type Pace} from './tactical-field';
 import {EXTENDED_INCIDENT_IDS,extendedIncidentDefs,extendedIncidentWeight,extendedIncidentCosts,queueIncidentFollowup,resolveExtendedIncident,type ExtendedIncidentId} from './incident-content';
 import {allocateFacilityPower,normalizeFacilityPowerOrder,previewFacilityPower,type FacilityPowerState} from './facility-power';
+import {firstCarePhase} from './navigation';
 
 export type Gear='flashlight'|'filter'|'scanner'|'medkit'|'cage';
 export type RegionId='garden'|'conservatory'|'rail'|'archive'|'vault'|'tunnels';
 export type CoreIncidentId='echo'|'breach'|'blackout'|'spores'|'signal'|'visitor'|'predator'|'coolant'|'rations'|'intrusion'|'garden'|'keepsake'|'quiet';
 export type IncidentId=CoreIncidentId|ExtendedIncidentId;
 export type Incident={id:IncidentId;title:string;desc:string;cause:string;options:[string,string,string];};
-export type FieldResource='scrap'|'knowledge'|'clues';
+export type FieldResource='scrap'|'knowledge'|'clues'|'parts'|'food';
 export type FieldCaptureRecord={id:AnimalId;result:'secured'|'treated'|'released'|'failed'};
-export type FieldSettlement={region:RegionId;reason:string;steps:number;clues:number;loot:number;rewards:Record<FieldResource|'parts'|'food'|'credits',number>;captures:FieldCaptureRecord[]};
-export type Run={evePulseUsed?:boolean;supportUsed?:boolean;netLevel?:number;suitLevel?:number;scannerLevel?:number;region:RegionId;gear:Gear[];stage:number;integrity:number;exposure:number;loot:number;discovery:AnimalId|null;event:string;log:string[];medkitUsed?:boolean;cageUsed?:boolean;earned?:Record<FieldResource,number>;captures?:FieldCaptureRecord[];firstTutorial?:boolean;companion?:string|null;companions?:string[]};
-const freshFieldEarnings=():Record<FieldResource,number>=>({scrap:0,knowledge:0,clues:0});
-function earnDuringRun(run:Run|null|undefined,key:FieldResource,amount:number){if(!run||amount<=0)return;run.earned??=freshFieldEarnings();run.earned[key]+=amount;}
+type FieldChoiceRecord={title:string;action:string;result:string};
+export type FieldSettlement={region:RegionId;reason:string;steps:number;clues:number;loot:number;rewards:Record<FieldResource|'credits',number>;captures:FieldCaptureRecord[];choices?:FieldChoiceRecord[]};
+export type Run={evePulseUsed?:boolean;supportUsed?:boolean;netLevel?:number;suitLevel?:number;scannerLevel?:number;region:RegionId;gear:Gear[];stage:number;integrity:number;exposure:number;loot:number;discovery:AnimalId|null;event:string;log:string[];medkitUsed?:boolean;cageUsed?:boolean;earned?:Record<'scrap'|'knowledge'|'clues',number>&Partial<Record<'parts'|'food',number>>;captures?:FieldCaptureRecord[];choices?:FieldChoiceRecord[];firstTutorial?:boolean;captureAssistUsed?:boolean;consumables?:Partial<Record<FieldConsumable,number>>;companion?:string|null;companions?:string[]};
+const freshFieldEarnings=():Record<FieldResource,number>=>({scrap:0,knowledge:0,clues:0,parts:0,food:0});
+function earnDuringRun(run:Run|null|undefined,key:FieldResource,amount:number){if(!run||amount<=0)return;run.earned??=freshFieldEarnings();run.earned[key]=(run.earned[key]??0)+amount;}
 function recordCapture(run:Run|undefined|null,id:AnimalId,result:FieldCaptureRecord['result']){if(!run)return;run.captures??=[];run.captures.push({id,result});}
 export type HeadquartersState={firstReport:boolean;pendingAnimal:AnimalId|null;transferred:AnimalId[];retained:AnimalId[];copies:AnimalId[];revealStage:number;pendingScene:'trace'|'evidence'|'origin'|null;};
 export const emptyHeadquarters=():HeadquartersState=>({firstReport:false,pendingAnimal:null,transferred:[],retained:[],copies:[],revealStage:0,pendingScene:null});
@@ -52,7 +55,7 @@ export const regions:{id:RegionId;name:string;desc:string;art:string;danger:numb
 {id:'vault',name:'B-3 밀폐 연구동',desc:'봉인된 보급 설비. 스캐너·보급관과 회수 효율 상승.',art:'laboratory',danger:72,reward:5,ap:1,power:30,unlocked:9,animals:['axolotl','mutant']},
 {id:'tunnels',name:'제0구역 통로',desc:'EVE의 기록에서 존재하지 않는 장소.',art:'wasteland',danger:86,reward:6,ap:1,power:37,unlocked:14,animals:['specter','mutant','chimera']}
 ];
-export const gearData:{id:Gear;name:string;desc:string}[]=[{id:'flashlight',name:'손전등',desc:'출동 시 시설 전력 5%p 1회 · 현장 ON/OFF 무제한 · 주변 3×3칸 조명'},{id:'filter',name:'바이오필터',desc:'출동 시 필터 1개 · 사고 위험 계산 -12 · 탐사 감염 증가 -5'},{id:'scanner',name:'EVE 스캐너',desc:'출동 전력 8%p · 지속 시야 반경 3칸 · 포자 피해 감소 및 가짜 기록 판독'},{id:'medkit',name:'응급 키트',desc:'출동 시 의약품 1개 예약 · 탐사 중 원하는 시점에 정신력 +20 · 미사용 귀환 시 반환'}];
+export const gearData:{id:Gear;name:string;desc:string}[]=[{id:'flashlight',name:'손전등',desc:'출동 시 시설 전력 5%p 1회 · 현장 ON/OFF 무제한'},{id:'filter',name:'바이오필터',desc:'출동 시 필터 1개 · 사고 위험 계산 -12 · 탐사 감염 증가 -5'},{id:'scanner',name:'EVE 스캐너',desc:'출동 전력 8%p · 지속 시야 반경 3칸 · 포자 피해 감소 및 가짜 기록 판독'},{id:'medkit',name:'응급 키트',desc:'출동 시 의약품 1개 예약 · 탐사 중 원하는 시점에 정신력 +20 · 미사용 귀환 시 반환'}];
 const coreIncidentDefs:Record<CoreIncidentId,Incident>={
 garden:{id:'garden',title:'금 간 바닥의 새싹',desc:'온실 배수구에서 작은 싹이 올라왔습니다. EVE는 잡초로 분류했지만, 오늘은 잠시 판단을 유보합니다.',cause:'시설이 버틴 밤 뒤에 찾아온 작은 회복',options:['전력 6을 들여 재배등을 켠다 · 식량 +3','씨앗과 토양을 조사한다 · 지식 +10','작은 화단으로 남긴다 · 정신력 +7']},
 keepsake:{id:'keepsake',title:'우리 앞에 놓인 작은 선물',desc:'보호 중인 동물이 깨끗한 금속 조각을 문 앞에 놓았습니다. EVE는 우연한 행동이라고 말하다가 기록 버튼을 누릅니다.',cause:'살아 있는 보호 개체와 쌓아온 일상',options:['식량 1로 응답한다 · 유대 +8, 스트레스 -8','부품으로 회수한다 · 부품 +2, 유대 -3','손대지 않고 지켜본다 · 단서 +1, 정신력 +4']},
@@ -110,6 +113,15 @@ export function requestHeadquartersTransfer(s:V10,id:AnimalId):V10{
  return summary(n,'본부 생체 이송 재요청',`${a.name} 공명 기록을 불러왔습니다. 인계 전에 바이탈과 건강 조건을 확인하십시오.`,'mystery');
 }
 export function beginGame(origin:Origin,start:Start):V10{const s=createGame(origin,start) as V10;Object.assign(s,{fuel:start==='generator'?5:3,infection:3,scrap:0,facilities:emptyFacilities(),facilityPowerPriority:normalizeFacilityPowerOrder(undefined),mutantSerum:0,electricCells:2,flashlight:86,filters:2,threat:17,facility:86,clues:0,daysRested:0,encounters:0,dayEvents:0,pendingIncident:null,lastOutcome:'신호 연결 완료. 중앙 관리 구역이 열렸다.',run:null,lastFieldSummary:null,field:null,capture:null,tacticalCaptured:false,pendingCage:false,suppliesCollected:0,eventHistory:[],security:initialSecurity(),headquarters:emptyHeadquarters(),archive:emptyArchive(),crew:emptyCrew(),voice:emptyVoice(),hqOrders:emptyHqOrders(),pathologyRecords:[],pathologyPending:null,tutorialStep:1,onboardingSeen:[],synthesisTutorialSeen:false,tutorialArchiveReviewPending:false,nextFieldFatigued:false,narrative:emptyNarrative(),originZero:emptyOriginZero()});s.credits=925;s.power=start==='generator'?85:65;s.shield=100;if(start==='medical')s.filters++;if(start==='generator'||start==='depot')s.electricCells++;return s}
+export function prepareFirstCare(s:V10){
+ if(s.onboardingSeen?.includes('first-care-route'))return;
+ s.onboardingSeen=[...(s.onboardingSeen??[]),'first-care-route'];
+ s.ap=Math.max(4,s.ap);
+ s.power=Math.max(45,s.power);
+ s.scrap=Math.max(15,s.scrap);
+ s.parts=Math.max(3,s.parts);
+}
+
 export function loadGame(raw:unknown):V10|null{if(!raw||typeof raw!=='object')return null;const s=raw as V10;s.fuel=Math.max(0,s.fuel??3);if(!Array.isArray(s.animals)||!Number.isFinite(s.day))return null; s.animals=s.animals.filter(a=>!['dino'].includes(String(a.id))); if(s.tutorialStep>=4&&s.tutorialStep<=6&&(s.tutorialStep<=5||s.headquarters?.pendingAnimal==='rabbit'||s.tutorialArchiveReviewPending)&&!s.headquarters?.transferred?.includes('rabbit')){
   // Migration for v51 saves: recover the first lesson even if old mutation thresholds fired.
   const first=s.animals.find(a=>a.id==='rabbit'&&a.alive);
@@ -119,6 +131,7 @@ export function loadGame(raw:unknown):V10|null{if(!raw||typeof raw!=='object')re
  const facilities={...emptyFacilities(),...(wasComplete?{cctv:true,synthesis:true}:{}),...s.facilities};
  s.animals.forEach(a=>{a.hunger??=22;a.sickness??=0;});
  const restored=Object.assign(s,{facilityPowerPriority:normalizeFacilityPowerOrder(s.facilityPowerPriority),facilityPowerState:s.facilityPowerState,lastExpeditionDay:s.lastExpeditionDay??(s.run?s.day:undefined),pathologyRecords:s.pathologyRecords??[],pathologyPending:s.pathologyPending??null,onboardingSeen:s.onboardingSeen??[],synthesisTutorialSeen:s.synthesisTutorialSeen??false,tutorialArchiveReviewPending:s.tutorialArchiveReviewPending??false,nextFieldFatigued:s.nextFieldFatigued??false,narrative:{...emptyNarrative(),...s.narrative},tutorialStep:wasComplete?9:(s.tutorialStep??9),scrap:s.scrap??((s.tutorialStep??9)>=4&&(s.tutorialStep??9)<=6?16:0),facilities,mutantSerum:s.mutantSerum??0,headquarters:{...emptyHeadquarters(),...s.headquarters},incidentFollowups:normalizeIncidentFollowups(s.incidentFollowups,s.day),crew:{...emptyCrew(),...s.crew},infection:s.infection??Math.round((s.radiation||0)/2),electricCells:s.electricCells??2,flashlight:s.flashlight??85,filters:s.filters??2,threat:s.threat??17,facility:s.facility??85,clues:s.clues??0,daysRested:s.daysRested??0,encounters:s.encounters??0,dayEvents:s.dayEvents??0,pendingIncident:s.pendingIncident??null,lastOutcome:s.lastOutcome??'',run:s.run?{...s.run,companions:s.run.companions??(s.run.companion?[s.run.companion]:[]),earned:s.run.earned??freshFieldEarnings(),captures:s.run.captures??[],firstTutorial:s.run.firstTutorial??((s.tutorialStep??9)<=3)}:null,lastFieldSummary:s.lastFieldSummary??null,field:s.run?(s.field??createField(s.day,s.run.region)):null,capture:s.capture?normalizeCapture(s.capture):null,tacticalCaptured:s.tacticalCaptured??false,pendingCage:s.pendingCage??false,suppliesCollected:s.suppliesCollected??0,eventHistory:s.eventHistory??[],security:s.security??initialSecurity()});// Old saves retain living staff already recruited, but calendar staff never spawn again.
+ if(restored.tutorialStep===5&&!restored.run&&!restored.headquarters.firstReport&&!restored.headquarters.transferred.includes('rabbit')&&restored.animals.some(a=>a.id==='rabbit'&&a.alive&&a.records>0&&a.memory<100))prepareFirstCare(restored);
  // V67: after the first rabbit leaves, no observation/research tutorial may keep pointing at an empty cage.
  if(restored.headquarters.transferred.includes('rabbit')){
   restored.tutorialArchiveReviewPending=false;
@@ -241,28 +254,31 @@ export function gearUnavailable(s:V10,gear:Gear,region:RegionId):string|null{
 export function expeditionLimit(s:V10){return upgradeLevel(s,'sortie')>0?2:1;}
 export function expeditionCountToday(s:V10){return s.lastExpeditionDay===s.day?Math.max(1,s.expeditionCount??1):0;}
 export function expeditionUsedToday(s:V10){return expeditionCountToday(s)>=expeditionLimit(s);}
+export function sortieCosts(gear:readonly Gear[]){
+ return {ap:1,power:(gear.includes('flashlight')?5:0)+(gear.includes('scanner')?8:0),filters:Number(gear.includes('filter')),medicine:Number(gear.includes('medkit')),parts:Number(gear.includes('cage'))};
+}
 export function expeditionBlockReason(s:V10,region:RegionId,gear:Gear[],companions:CrewId[]=[]):string|null{
  if(s.originZero?.contactField?.active)return '미확인 신호 현장 탐사를 마치거나 철수하십시오.';
  const r=regions.find(r=>r.id===region);
  if(!r)return '알 수 없는 탐사 구역입니다.';
+ const costs=sortieCosts(gear);
  if(s.phase!=='day')return '현재는 출동할 수 없는 시간입니다.';
  if(s.run)return '진행 중인 탐사를 먼저 마치세요.';
  if(expeditionUsedToday(s))return '오늘 출동 가능 횟수를 모두 사용했습니다. 기지 강화 또는 다음 날에 추가 출동할 수 있습니다.';
  if(s.pending||s.pendingIncident)return '진행 중인 구조 또는 사건을 먼저 처리하세요.';
- if(s.ap<1)return '출동에 AP 1이 필요합니다. 하루를 종료하면 회복됩니다.';
+ if(s.ap<costs.ap)return '출동에 AP 1이 필요합니다. 하루를 종료하면 회복됩니다.';
  if(s.day<r.unlocked)return r.unlocked+'일차부터 열리는 구역입니다.';
  if(companions.length>2)return '탐사에는 최대 2명까지 동행할 수 있습니다.';
  if(new Set(companions).size!==companions.length)return '같은 직원을 중복 편성할 수 없습니다.';
  if(companions.some(id=>!s.crew?.members.some(m=>m.id===id&&m.mind>0)))return '미합류·퇴장·정신 붕괴 직원은 출동할 수 없습니다.';
  if(companions.some(id=>s.crew?.supportWorked?.includes(id)))return '선택한 직원은 오늘 기지 지원 업무를 수행했습니다. 다른 직원을 선택하거나 혼자 출동하세요.';
  for(const g of gear){const reason=gearUnavailable(s,g,region);if(reason)return reason;}
- if(gear.includes('flashlight')&&s.power<5)return '손전등 출동 전력 5%p가 부족합니다. 발전기를 복구하거나 전력을 보충하세요.';
- if(gear.includes('scanner')&&s.power<8)return 'EVE 스캐너는 시설 전력이 부족합니다. 손전등으로 바꾸거나 발전기를 복구하세요.';
+ if(s.power<costs.power)return '편성한 장비를 모두 가동할 시설 전력이 부족합니다.';
  return null;
 }
-export function startRun(s:V10,region:RegionId,gear:Gear[],companion:CrewId|null|CrewId[]=null):V10{const requested=Array.isArray(companion)?companion:[companion].filter(Boolean) as CrewId[];if(expeditionBlockReason(s,region,gear,requested))return s;const n=copy(s) as V10;const r=regions.find(r=>r.id===region)!;const scanner=gear.includes('scanner');const scannerPower=8;if(n.phase!=='day'||n.run||n.ap<1||n.day<r.unlocked||(scanner&&n.power<scannerPower)||(gear.includes('flashlight')&&n.power<5))return s;if(gear.includes('filter')&&n.filters<1)return s;if(gear.includes('medkit')&&n.medicine<1)return s;if(gear.includes('cage')&&n.parts<1)return s;
-n.expeditionCount=expeditionCountToday(s)+1;n.lastExpeditionDay=n.day;n.ap-=1;if(scanner)n.power-=scannerPower;if(gear.includes('flashlight'))n.power-=5;if(gear.includes('filter'))n.filters--;if(gear.includes('medkit'))n.medicine--;if(gear.includes('cage'))n.parts--;
-const initialRisk=r.danger-(gear.includes('filter')?13:0)-(scanner?9:0);const companions=requested.filter((id,index)=>requested.indexOf(id)===index&&s.crew?.members.some(m=>m.id===id&&m.mind>0)).slice(0,2);if(companions.length){const crew=ensureCrew(n);crew.sortieWorked=[...new Set([...(crew.sortieWorked??[]),...companions])];}n.run={region,gear,stage:0,netLevel:upgradeLevel(n,'net'),suitLevel:upgradeLevel(n,'suit'),scannerLevel:upgradeLevel(n,'scanner'),integrity:100,exposure:0,loot:0,discovery:null,event:'',medkitUsed:false,earned:freshFieldEarnings(),captures:[],firstTutorial:s.tutorialStep===1,companion:companions[0]??null,companions,log:[scanner?'EVE 스캐너 연결 · 전력 -8':gear.includes('flashlight')?'손전등 탑재 · 출동 전력 -5 · 현장에서 직접 조작':'무장비 출동 · 청음으로 주변 탐색']};n.stamina=n.nextFieldFatigued?50:100;n.nextFieldFatigued=false;n.lastFieldSummary=null;const available=r.animals.filter(id=>(id!=='mutant'||!mutantSecured(n))&&!n.headquarters?.transferred.includes(id)&&!n.animals.some(a=>a.id===id&&a.alive)&&specs.find(a=>a.id===id)!.unlock<=n.day);const guided=!!n.run.firstTutorial;n.field=createField(n.day,region,n.encounters+n.expeditionCount,guided,available.length);const slots=remainingWildlife(n.field);const offset=(n.day*17+n.encounters*7+n.expeditionCount)%Math.max(1,available.length);n.field.wildlifeSpecies=Object.fromEntries(slots.flatMap((at,i)=>{const id=guided?'rabbit':available[(i+offset)%available.length];return id?[[at,id]]:[];}));n.field.lightOff=true;n.field.lightSteps=0;revealField(n.field,fieldVision(region,false,scanner,n.run.scannerLevel??0));if(n.originZero?.route)placeOriginFragments(n.field,regionFragments(n,region),n.day*1709+n.encounters*313+n.expeditionCount);if(mutantSecured(n)||n.run.firstTutorial)n.field.threat=null;n.capture=null;n.tacticalCaptured=false;n.eventRisk=cap(n.eventRisk+3);n.threat=cap(n.threat+4);n.lastOutcome=`${r.name}에 진입했다. 탐사 ST ${n.stamina}/100 · 초기 위험 ${Math.max(5,initialRisk)}%.`;return n}
+export function startRun(s:V10,region:RegionId,gear:Gear[],companion:CrewId|null|CrewId[]=null,wideField=false):V10{const requested=Array.isArray(companion)?companion:[companion].filter(Boolean) as CrewId[];if(expeditionBlockReason(s,region,gear,requested))return s;const n=copy(s) as V10;const r=regions.find(r=>r.id===region)!;const scanner=gear.includes('scanner');const costs=sortieCosts(gear);
+n.expeditionCount=expeditionCountToday(s)+1;n.lastExpeditionDay=n.day;n.ap-=costs.ap;n.power-=costs.power;n.filters-=costs.filters;n.medicine-=costs.medicine;n.parts-=costs.parts;
+const initialRisk=r.danger-(gear.includes('filter')?13:0)-(scanner?9:0);const companions=requested.filter((id,index)=>requested.indexOf(id)===index&&s.crew?.members.some(m=>m.id===id&&m.mind>0)).slice(0,2);if(companions.length){const crew=ensureCrew(n);crew.sortieWorked=[...new Set([...(crew.sortieWorked??[]),...companions])];}n.run={region,gear,stage:0,netLevel:upgradeLevel(n,'net'),suitLevel:upgradeLevel(n,'suit'),scannerLevel:upgradeLevel(n,'scanner'),integrity:100,exposure:0,loot:0,discovery:null,event:'',medkitUsed:false,earned:freshFieldEarnings(),captures:[],consumables:{stimulant:1,masker:1},firstTutorial:s.tutorialStep===1,companion:companions[0]??null,companions,log:[scanner?'EVE 스캐너 연결 · 전력 -8':gear.includes('flashlight')?'손전등 탑재 · 출동 전력 -5 · 현장에서 직접 조작':'무장비 출동 · 청음으로 주변 탐색']};n.stamina=n.nextFieldFatigued?50:100;n.nextFieldFatigued=false;n.lastFieldSummary=null;const available=r.animals.filter(id=>(id!=='mutant'||!mutantSecured(n))&&!n.headquarters?.transferred.includes(id)&&!n.animals.some(a=>a.id===id&&a.alive)&&specs.find(a=>a.id===id)!.unlock<=n.day);const guided=!!n.run.firstTutorial;n.field=createField(n.day,region,n.encounters+n.expeditionCount,guided,available.length,wideField);const slots=remainingWildlife(n.field);const offset=(n.day*17+n.encounters*7+n.expeditionCount)%Math.max(1,available.length);n.field.wildlifeSpecies=Object.fromEntries(slots.flatMap((at,i)=>{const id=guided?'rabbit':available[(i+offset)%available.length];return id?[[at,id]]:[];}));n.field.lightOff=true;n.field.lightSteps=0;revealField(n.field,fieldVision(region,false,scanner,n.run.scannerLevel??0));if(n.originZero?.route)placeOriginFragments(n.field,regionFragments(n,region),n.day*1709+n.encounters*313+n.expeditionCount);if(mutantSecured(n)||n.run.firstTutorial)n.field.threat=null;n.capture=null;n.tacticalCaptured=false;n.eventRisk=cap(n.eventRisk+3);n.threat=cap(n.threat+4);n.lastOutcome=`${r.name}에 진입했다. 탐사 ST ${n.stamina}/100 · 초기 위험 ${Math.max(5,initialRisk)}%.`;return n}
 // Reserved expedition supplies are refunded if not consumed. A cage is consumed only on capture attempt.
 function returnUnusedRunSupplies(s:V10,run:Run,hasEncounter:boolean){
  if(run.gear.includes('medkit')&&!run.medkitUsed)s.medicine++;
@@ -461,18 +477,18 @@ export function nightCircuitVoltage(day:number,terminal:number){return ((termina
 export function nightCircuitSequence(day:number){return [0,1,2,3].sort((a,b)=>nightCircuitVoltage(day,a)-nightCircuitVoltage(day,b))}
 export function getNightCircuitState(s:V10):NightCircuit{return s.nightCircuit?.day===s.day?s.nightCircuit:{day:s.day,order:[],faults:0,completed:false}}
 /** A wrong connection has a facility cost; progress is saved in the game state. */
-export function attemptNightCircuit(s:V10,terminal:number):V10{
+export function attemptNightCircuit(s:V10,terminal:number,socket?:number):V10{
  const circuit=getNightCircuitState(s);
- if(s.phase!=='day'||!Number.isInteger(terminal)||terminal<0||terminal>3||circuit.completed||circuit.faults>=3||s.mind<4||s.run||s.pending||s.pendingIncident)return s;
+ if(s.phase!=='day'||!Number.isInteger(terminal)||terminal<0||terminal>3||circuit.order.includes(terminal)||circuit.completed||circuit.faults>=3||s.mind<4||s.run||s.pending||s.pendingIncident)return s;
  const order=[...circuit.order,terminal],sequence=nightCircuitSequence(s.day);
  const n=copy(s) as V10;
- if(sequence.slice(0,order.length).every((value,index)=>value===order[index])){
+ if(socket===undefined?sequence.slice(0,order.length).every((value,index)=>value===order[index]):nightCircuitVoltage(s.day,terminal)===socket){
   n.nightCircuit={...circuit,order,completed:order.length===4};if(order.length===4){n.mind=cap(n.mind-3);n.lastOutcome='격리문 보조회로 정비 완료 · 정신력 -3';}
   return n;
  }
- n.nightCircuit={...circuit,order:[],faults:circuit.faults+1,completed:false};
+ n.nightCircuit={...circuit,order:socket===undefined?[]:circuit.order,faults:circuit.faults+1,completed:false};
  n.power=Math.max(0,n.power-4);n.facility=Math.max(0,n.facility-3);n.threat=cap(n.threat+3);
- return summary(n,'야간 보조회로 오접속','전압 순서가 맞지 않습니다. 보호 회로가 재설정되며 전력 -4%, 시설 안정 -3%, 외부 위협 +3이 발생했습니다. 세 번 틀리면 오늘의 회로 정비가 잠깁니다.','bad');
+ return summary(n,'야간 보조회로 오접속',socket===undefined?'전압 순서가 맞지 않습니다. 보호 회로가 재설정되며 전력 -4%, 시설 안정 -3%, 외부 위협 +3이 발생했습니다. 세 번 틀리면 오늘의 회로 정비가 잠깁니다.':'선과 소켓의 색이 다릅니다. 전력과 시설 안정도가 떨어졌습니다. 연결한 선은 그대로 유지됩니다.','bad');
 }
 export function installNightSpare(s:V10):V10{if(s.phase!=='day'||s.run||s.pending||s.pendingIncident||s.parts<1||getNightCircuitState(s).completed)return s;const n=copy(s) as V10;n.parts--;n.nightCircuit={day:n.day,order:nightCircuitSequence(n.day),faults:0,completed:true};return summary(n,'격리문 예비 회로 장착','부품 1개로 야간 회로를 복구했습니다.','good');}
 export function previewNight(s:V10,nightChoice:NightChoice,options:{maintained?:boolean;guided?:boolean}={}){
@@ -524,6 +540,8 @@ tickHqOrders(n);
  if(originReadyForFinale(n)){n.phase='finale';if(h.revealStage<3){h.revealStage=3;h.pendingScene='origin';log(n,'최종 기밀 해독','본부의 인류 복원 명령과 최초 과학자의 신념이 같은 문장에서 시작했음을 확인했다.','mystery')}}else {n.incidentFollowups=(n.incidentFollowups??[]).filter(f=>f.expiresDay>=n.day);n.pendingIncident=determineIncident(n);if(n.pendingIncident){const consumed=n.incidentFollowups.findIndex(f=>f.id===n.pendingIncident&&f.dueDay<=n.day&&f.expiresDay>=n.day);if(consumed>=0)n.incidentFollowups.splice(consumed,1);}n.phase='day';if((n.hqOrders?.interference??0)>=55&&n.day%5===1&&!n.pendingIncident){n.pendingIncident='intrusion';log(n,'본부 간섭 · 침입자 음성', '본부 지원 차단 이후 외곽에서 관리자 인증 신호를 도용한 생체 교란이 포착됐습니다.', 'bad');}scheduleVoiceBreach(n);tickHorror(n);}
 summary(n,'하루의 종료',`전력 ${n.power}%, 감염도 ${n.infection}%, 위협 ${n.threat}%. ${used==='shield'?'방어막을 점검했다.':used==='rest'?'충분한 휴식을 취했다.':'경비를 가동하지 못했다. 외부 위협과 격리 위험이 상승했다.'}${welfare.count?` 보호구역: 지식 +${welfare.knowledge} · 정신 +${welfareMind}.`:''}`,'info');recalc(n);return n}
 export function registerFullResonance(before:V10,after:V10,id:AnimalId):V10 {
+ const care=firstCarePhase(before);
+ if(id==='rabbit'&&care&&care!=='resonance')return before;
  const prev=before.animals.find(a=>a.id===id);const a=after.animals.find(a=>a.id===id);
  if(!a||a.memory<100||((prev?.memory??0)>=100&&!(id==='rabbit'&&before.tutorialStep===5&&!before.headquarters.firstReport)))return after;
  const n=structuredClone(after) as V10;const h=n.headquarters??(n.headquarters=emptyHeadquarters());
@@ -547,6 +565,7 @@ export function resolveHeadquarters(s:V10,choice:HeadquartersChoice):V10 {
   if(a){a.alive=false;a.tutorialProtected=false;(a as typeof a & {transferred?:boolean}).transferred=true;}
   if(id==='rabbit'){
    n.tutorialArchiveReviewPending=false;
+   if(n.onboardingSeen?.includes('first-care-camera-done'))n.tutorialStep=9;
    n.tutorialStep=Math.max(n.tutorialStep,6);
    if(n.facilities.cctv)n.tutorialStep=Math.max(7,n.tutorialStep);
    if(n.facilities.cctv&&n.facilities.synthesis)n.tutorialStep=Math.max(8,n.tutorialStep);
@@ -575,6 +594,10 @@ export {dailyWork,extract,finish};
 // V67: Pathology is evidence gathering, not animal creation. No chimera can be produced here.
 export function runPathology(s:V10,id:AnimalId,method:PathologyMethod,rand=Math.random()):V10{
  const a=s.animals.find(x=>x.id===id);const old=s.pathologyRecords??[];
+ const carePhase=firstCarePhase(s);
+ if(carePhase&&carePhase!=='examine'&&carePhase!=='resonance')return s;
+ const firstExam=carePhase==='examine';
+ if(firstExam&&(id!=='rabbit'||method!=='noninvasive'))return s;
  if(!s.facilities?.synthesis||!a||s.pathologyPending||s.phase!=='day'||s.run||s.pending||s.ap<(method==='clinical'?2:1)||s.power<(method==='clinical'?10:5))return s;
  if(method==='postmortem'?a.alive||old.some(r=>r.id===id&&r.method==='postmortem'):!a.alive||s.security.escapedIds.includes(id))return s;
  if(method!=='postmortem'&&old.some(r=>r.id===id&&r.day===s.day))return s;
@@ -584,7 +607,7 @@ export function runPathology(s:V10,id:AnimalId,method:PathologyMethod,rand=Math.
  if(method==='clinical')n.medicine--;
  const stable=cap((animal.hp-animal.stress+100)/2);
  const chance=Math.max(.18,Math.min(.91,(method==='postmortem'?.72:method==='clinical'?.56:.67)+(stable-50)/350+(n.facility-60)/460));
- const success=rand<chance;
+ const success=firstExam||rand<chance;
  const subject=animal.name;
  const titles:Record<PathologyMethod,string>={noninvasive:'체액·털 검체',clinical:'정밀 신경 검사',postmortem:'사후 검시'};
  const details:Record<PathologyMethod,[string,string]>={
@@ -646,6 +669,7 @@ export function tickAutonomousSpores(s:V10):V10{
  field.autonomousTicks=(field.autonomousTicks??0)+1;
  field.noise=Math.max(0,field.noise-(field.concealed?7:2));
  advanceSporeSpread(field);
+ if(!n.capture)advanceFieldWildlife(field);
  const contaminated=fieldSporeNearby(field)&&tickFieldSpores(n);
  const contaminationMessage=contaminated?n.lastOutcome:null;
  const interrupted=tickRoamingThreat(n);
@@ -663,12 +687,18 @@ export function tickAutonomousSpores(s:V10):V10{
  if(lightOn)revealFieldFlashlight(field);else revealField(field,fieldVision(n.run!.region,false,scanner,n.run!.scannerLevel??0));
  return n;
 }
+export function tickFieldPursuit(s:V10):V10{
+ if(!s.run||s.run.firstTutorial||s.phase!=='day'||s.capture||s.pending||s.field?.combat||s.field?.choice||s.field?.concealed||s.field?.threat?.stage!=='chase')return s;
+ const n=copy(s) as V10;
+ if(tickRoamingThreat(n,'normal'))n.lastOutcome=n.field!.lastEvent='MUTANT가 퇴로에 들어섰습니다. 전투를 시작합니다.';
+ return n;
+}
 export function toggleFieldLight(s:V10):V10{
  if(!s.run?.gear.includes('flashlight')||!s.field||s.capture||s.field.combat||s.field.choice||s.pending)return s;
  const lit=!s.field.lightOff&&(s.field.lightSteps??0)>0;
  const n=copy(s) as V10,f=n.field!;
  if(lit){f.lightOff=true;f.lightSteps=0;}else{f.lightOff=false;f.lightSteps=1;revealFieldFlashlight(f);}
- f.lastEvent=n.lastOutcome=lit?'손전등 소등 · 주변 9칸 시야 종료':'손전등 점등 · 주변 9칸 은은한 시야';
+ f.lastEvent=n.lastOutcome=lit?'손전등을 껐습니다.':'손전등을 켰습니다. 주변이 밝아졌습니다.';
  return n;
 }
 export function listenField(s:V10,kind:'animal'|'exit'|'threat'|'fragment'):V10{if(!s.field||!s.run||s.capture||s.field.combat||s.field.choice||s.pending||s.stamina<3)return s;const signal=acousticBearing(s.field,kind);if(!signal)return s;const n=copy(s) as V10;n.stamina=cap(n.stamina-2);n.field!.noise=cap(n.field!.noise-12);n.field!.acoustic=signal;const label=kind==='animal'?'생체 울음':kind==='exit'?'귀환 유도음':kind==='fragment'?'기록 단말 잔향':'변이체 발소리';n.lastOutcome=n.field!.lastEvent=label+' · '+signal.direction+' · '+signal.range+' · ST -2';const message=n.lastOutcome;if(tickFieldSpores(n))n.lastOutcome=n.field!.lastEvent=message+' · '+n.lastOutcome;return n;}
@@ -689,7 +719,7 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
  run.exposure+=exposed;
  const shard=field.originFragments?.[destination];const recovered=shard!==undefined&&collectOriginFragment(n,shard);if(shard!==undefined)delete field.originFragments![destination];
  let observation=masked||(!lightWasOn&&!run.gear.includes('scanner'))?'어둠 속에서 바닥을 더듬어 이동했습니다.':'주변을 확인했습니다. 아직 새로운 흔적은 없습니다.';
- if(firstVisit){
+ if(firstVisit||tile==='animal'){
   if(tile==='track'){
    field.clues++;n.knowledge+=2;earnDuringRun(run,'knowledge',2);field.noise=Math.max(0,field.noise-4);
    observation='발자국 간격을 기록했습니다. 동물의 이동 경로가 조금 더 분명해집니다. 지식 +2.';
@@ -709,7 +739,7 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
   }else if(tile==='signal'){
    if(run.region==='archive'){observation='불규칙한 신호가 수신됩니다. 진위 확인이 필요합니다.';}else{n.knowledge+=4;n.clues++;field.clues++;earnDuringRun(run,'knowledge',4);earnDuringRun(run,'clues',1);observation='폐쇄된 연구 신호를 복원했습니다. 지식 +4, 기록 단서 +1.';}
   }else if(tile==='animal'){
-   field.tiles[destination]='empty';field.encountered=remainingWildlife(field).length===0;field.wildlifeIndex=remainingWildlife(field)[0]??destination;delete field.acoustic;
+   field.tiles[destination]='empty';if(field.wildlifeTrails)delete field.wildlifeTrails[destination];field.encountered=remainingWildlife(field).length===0;field.wildlifeIndex=remainingWildlife(field)[0]??destination;delete field.acoustic;
    const firstRabbit=n.lifeSaved===0&&!(field.seenSpecies??[]).includes('rabbit')&&!n.animals.some(a=>a.id==='rabbit'&&a.alive)&&run.region==='garden'&&(!field.wildlifeSpecies?.[destination]||field.wildlifeSpecies[destination]==='rabbit');
    const region=regions.find(r=>r.id===run.region)!;
    const candidates=region.animals.filter(id=>(id!=='mutant'||!mutantSecured(n))&&!n.headquarters?.transferred.includes(id)&&!n.animals.some(a=>a.id===id&&a.alive)&&specs.find(a=>a.id===id)!.unlock<=n.day);
@@ -740,13 +770,34 @@ export function moveField(s:V10,destination:number,pace:Pace='normal'):V10{
  if(tickFieldSpores(n))observation+=' '+n.lastOutcome;
  if(recovered)observation+=' · 훼손된 기록 조각 '+String(shard).padStart(2,'0')+' 확보. 분석실에 영구 보존.';
  // Optional high-stakes side discoveries. Pending choices are saveable and block further movement.
- if(firstVisit&&!run.firstTutorial && !field.combat && !field.choice && ['cache','signal'].includes(tile)){
+ const eventSeed=(n.day*17+destination*29+field.steps*11+(field.sortie??0)*43)>>>0;
+ const eventKind=tile==='cache'||tile==='signal'||tile==='hazard'?tile:undefined;
+ const guidedCache=run.firstTutorial&&width>8&&tile==='cache';
+ const ordinaryEvent=!run.firstTutorial&&width>8&&eventKind&&!(tile==='signal'&&run.region==='archive')&&eventSeed%100<(tile==='cache'?78:tile==='signal'?60:32);
+ const unopened=tile==='cache'?field.unopenedCaches?.[destination]:undefined;
+ if(unopened&&!field.combat&&!field.choice){
+  field.choice=unopened;
+  observation=`${unopened.title} · 앞서 표시한 발견 지점입니다.`;
+ }else if(firstVisit&&!field.combat&&!field.choice&&(guidedCache||ordinaryEvent)){
+  const event=guidedCache?supplyDrill:pickFieldEvent(eventKind!,eventSeed,field.eventHistory??[]);
+  field.choice={id:`${n.day}-${field.sortie??0}-${destination}`,kind:event.kind,title:event.title,description:event.description,danger:0,reward:0,eventId:event.id};
+  field.eventHistory=[...(field.eventHistory??[]),event.id];
+  observation='현장에서 조사할 만한 흔적을 발견했습니다.';
+ }else if(firstVisit&&(!run.firstTutorial||(width>8&&tile==='cache')) && (width<=8||run.region==='archive'&&tile==='signal') && !field.combat && !field.choice && ['cache','signal'].includes(tile)){
   const chance=(n.day*17+destination*29+field.steps*11+(field.sortie??0)*43)%100;
   if(tile==='cache'||run.region==='archive'||chance<65){const danger=regions.find(r=>r.id===run.region)!.danger;
    const kind=tile as FieldChoice['kind'];
    field.choice={id:`${n.day}-${field.sortie??0}-${destination}`,kind,title:kind==='cache'?'봉인된 보급 컨테이너':kind==='signal'?'훼손된 기억 보관소':'포자에 잠긴 연구 상자',description:kind==='cache'?(run.region==='vault'?'봉인된 연구 설비입니다. 스캐너나 보급관이 있다면 안전하게 잠금을 풀 수 있습니다.':'상자를 열면 추가 물자를 얻을 수 있지만 방호 장치가 작동할 수 있습니다.'):kind==='signal'?(run.region==='archive'?(run.gear.includes('scanner')||(run.companions??[]).includes('deer')?(falseFieldSignal(field,destination)?'독립 센서 판독: 반복 주기가 동일한 가짜 신호입니다. 안전 분석으로 판별 기록을 남길 수 있습니다.':'독립 센서 판독: 정상 기록입니다. 복원할 가치가 있습니다.'):'반복되는 파형의 출처가 불분명합니다. 신중하게 분석하거나 위험을 감수할 수 있습니다.'):'낡은 신경 기록입니다. 강행 복원은 더 많은 단서를 남기지만 생체 신호를 교란합니다.'):'잔해 아래 물자와 신호가 있습니다. 가까이 접근할수록 감염 위험이 커집니다.',...fieldChoiceRoll(n.day,field.sortie??0,destination,field.steps,danger,regions.find(r=>r.id===run.region)!.reward,field.pressure??0)};
    observation+=' 조사 가능한 미확인 물체가 감지됐습니다. 행동을 선택하세요.';
   }
+ }else if(firstVisit&&tile==='cache'&&!field.choice){
+  n.scrap++;earnDuringRun(run,'scrap',1);
+  observation='잠금이 풀린 빈 상자에서 재활용할 금속을 챙겼습니다. 고철 +1.';
+ }
+ if(!run.firstTutorial&&!field.choice&&!n.capture)advanceFieldWildlife(field);
+ if(run.firstTutorial&&width>8&&field.origin!==undefined){
+  if(field.tutorialStep==='move-run')advanceFieldWildlife(field,field.origin+5);
+  if(field.tutorialStep==='cache')advanceFieldWildlife(field,field.origin+6);
  }
  if(metal)observation+=' · 금속 바닥 '+(pace==='quiet'?'조용히 통과.':'울림 발생. 주변 추적 위험 증가.');
  if(field.noise>=65 && !field.encountered){n.threat=cap(n.threat+4);observation+=' 소음이 높아 주변 경계 신호가 증가했습니다.';}
@@ -790,9 +841,97 @@ export function fieldChoicePreview(s:V10){
  const failure=fake?100:Math.max(5,choice.danger-(vault&&assisted?25:0));
  return {surveyScrap,surveyLoot:Math.max(1,Math.floor(choice.reward/3)),failure,salvage:choice.reward*2,damage:Math.max(3,Math.ceil(choice.danger/7)),fake,knownFake:fake&&(run.gear.includes('scanner')||(run.companions??[]).includes('deer')),displayFailure:Math.max(5,choice.danger-(vault&&assisted?25:0))};
 }
-export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk',rand=Math.random()):V10{
+function applyFieldEventEffect(n:V10,effect:FieldEventEffect){
+ const run=n.run!,field=n.field!;
+ for(const key of ['stamina','mind','infection'] as const)n[key]=cap(n[key]+(effect[key]??0));
+ field.pressure=cap((field.pressure??0)+(effect.pressure??0));
+ field.clues+=effect.clues??0;
+ for(const key of ['scrap','parts','food','knowledge','clues'] as const){
+  const delta=effect[key]??0;
+  n[key]=Math.max(0,n[key]+delta);
+  earnDuringRun(run,key,delta);
+ }
+ for(const key of ['stimulant','masker'] as const){
+  if(effect[key]){run.consumables??={};run.consumables[key]=(run.consumables[key]??0)+effect[key]!;}
+ }
+}
+
+function recordFieldChoice(n:V10,title:string,action:string,hazard=false){
+ n.field!.lastEvent=n.lastOutcome;
+ (n.run!.choices??=[]).push({title,action,result:n.lastOutcome});
+ log(n,'현장 선택 · '+title,`${action} · ${n.lastOutcome}`,hazard?'mystery':'info');
+}
+
+export function consumeFieldSupply(s:V10,item:FieldConsumable):V10{
+ if(!s.run||!s.field||s.capture||s.pending||s.field.choice||s.field.combat||!s.run.consumables?.[item]||s.field.tutorialStep&&s.field.tutorialStep!=='complete')return s;
+ if(item==='stimulant'?s.stamina>=100:!(s.field.pressure||s.field.noise))return s;
+ const n=copy(s) as V10;
+ n.run!.consumables![item]!--;
+ if(item==='stimulant')applyFieldEventEffect(n,{stamina:24});
+ else{applyFieldEventEffect(n,{pressure:-24});n.field!.noise=cap(n.field!.noise-22);}
+ n.lastOutcome=n.field!.lastEvent=item==='stimulant'?'ST 회복제 사용 · 기력을 회복했습니다.':'추적 차폐제 사용 · 소음과 추적 위험을 낮췄습니다.';
+ return n;
+}
+
+export function canAssistTrainingCapture(s:V10):boolean{
+ const hunt=s.capture?.hunt;
+ return !!(s.run&&s.field&&!s.pending&&!s.field.combat&&!s.run.captureAssistUsed&&!s.onboardingSeen?.includes('first-capture-assist')&&hunt?.species==='rabbit'&&hunt.tutorial&&hunt.outcome==='escaped');
+}
+
+export function assistTrainingCapture(s:V10):V10{
+ if(!canAssistTrainingCapture(s))return s;
+ const n=copy(s) as V10;
+ n.run!.captureAssistUsed=true;
+ n.onboardingSeen=[...(n.onboardingSeen??[]),'first-capture-assist'];
+ n.capture=null;
+ n.pending='rabbit';
+ n.tacticalCaptured=true;
+ n.lastOutcome='EVE가 구조용 그물의 잠금을 닫았습니다. 흰 토끼를 안전하게 확보했습니다.';
+ log(n,'첫 포획 실습 · EVE 보조',n.lastOutcome,'info');
+ return n;
+}
+
+export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk'|number,rand=Math.random()):V10{
  if(!s.run||!s.field?.choice||s.capture)return s;
  const n=copy(s) as V10,choice=n.field!.choice!,run=n.run!,field=n.field!;
+ const event=fieldEventById(choice.eventId);
+ if(event){
+  const option=typeof action==='number'?event.options[action]:undefined;
+  if(!option&&action!=='leave')return s;
+  field.choice=null;
+  n.lastOutcome=option?.result??event.passResult??'조사하지 않고 이동을 계속했습니다.';
+  if(event.kind==='cache'){
+   if(option){
+    if(field.unopenedCaches)delete field.unopenedCaches[field.position];
+    field.tiles[field.position]='empty';
+   }else{
+    (field.unopenedCaches??={})[field.position]=choice;
+    field.tiles[field.position]='cache';
+    n.lastOutcome='발견한 자리를 표시했습니다. 돌아와 다시 확인할 수 있습니다.';
+   }
+  }
+  if(option){
+   applyFieldEventEffect(n,option.effect);
+   if(option.sealsSource){
+    const cell=field.position;
+    field.tiles[cell]='empty';
+    const spread=field.sporeSpread;
+    if(spread){
+     spread.active=spread.active.filter(position=>position!==cell);
+     spread.cells=spread.cells.filter(position=>position!==cell);
+     spread.lastGrowth=spread.lastGrowth?.filter(position=>position!==cell);
+    }
+   }
+   if(option.risk&&rand<option.risk.chance){
+    applyFieldEventEffect(n,option.risk.effect);
+    n.lastOutcome+=' '+option.risk.result;
+   }
+  }
+  recordFieldChoice(n,choice.title,option?.label??event.passLabel,n.mind<s.mind||n.infection>s.infection);
+  if(!run.firstTutorial&&(n.stamina<=0||n.mind<=0))return leaveField(n,n.stamina<=0?'탈진 · 긴급 귀환':'정신력 소진 · 긴급 귀환');
+  return n;
+ }
+ if(typeof action==='number')return s;
  const fake=choice.kind==='signal'&&falseFieldSignal(field,field.position);
  const preview=fieldChoicePreview(s)!;const surveyScrap=preview.surveyScrap;
  field.choice=null;
@@ -801,7 +940,7 @@ export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk',rand=Mat
  }else if(action==='survey'){
   n.stamina=cap(n.stamina-3);
   n.knowledge+=2;earnDuringRun(run,'knowledge',2);
-  if(choice.kind==='cache'){const amount=surveyScrap;n.scrap+=amount;earnDuringRun(run,'scrap',amount);run.loot+=preview.surveyLoot;field.loot+=preview.surveyLoot;}else if(!fake){n.clues++;earnDuringRun(run,'clues',1);}
+  if(choice.kind==='cache'){const amount=surveyScrap;n.scrap+=amount;earnDuringRun(run,'scrap',amount);run.loot+=preview.surveyLoot;field.loot+=preview.surveyLoot;}else if(!fake){n.clues++;field.clues++;earnDuringRun(run,'clues',1);}
   n.lastOutcome=fake?'가짜 신호 판별 완료. 잘못된 신호에 접근하지 않았습니다. 지식 +2 · ST -3':`${choice.title}: 신중한 기록 확보. ST -3 · 지식 +2${choice.kind==='cache'?` · 고철 +${surveyScrap} · 회수 +${preview.surveyLoot}점`:' · 단서 +1'}.`;
  }else{
   const win=!fake&&rand*100>=preview.failure;
@@ -810,7 +949,7 @@ export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk',rand=Mat
    const salvage=choice.reward*2;
    n.scrap+=salvage;earnDuringRun(run,'scrap',salvage);
    n.knowledge+=3;earnDuringRun(run,'knowledge',3);
-   run.loot+=choice.reward;field.loot+=choice.reward;if(choice.kind==='signal'){n.clues+=2;earnDuringRun(run,'clues',2);}
+   run.loot+=choice.reward;field.loot+=choice.reward;if(choice.kind==='signal'){n.clues+=2;field.clues+=2;earnDuringRun(run,'clues',2);}
    n.lastOutcome=`위험 감수 성공. 고철 +${salvage}, 지식 +3, 회수 점수 +${choice.reward}, ST -6.`;
   }else{
    const damage=preview.damage;
@@ -819,8 +958,7 @@ export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk',rand=Mat
   }
  }
  const sideOutcome=n.lastOutcome;if(tickFieldSpores(n))n.lastOutcome=sideOutcome+' · '+n.lastOutcome;else n.lastOutcome=sideOutcome;
- field.lastEvent=n.lastOutcome;
- log(n,'현장 선택 · '+choice.title,n.lastOutcome,action==='risk'?'mystery':'info');
+ recordFieldChoice(n,choice.title,{leave:'지나간다',survey:'신중 조사',risk:'강행 회수'}[action],action==='risk');
  if(n.stamina<=0){n.mind=cap(n.mind-5);return leaveField(n,'탈진 · 긴급 귀환');}
  if(n.mind<=0)return leaveField(n,'신경 신호 위험 · 긴급 귀환');
  return n;
@@ -830,6 +968,17 @@ export function resolveFieldChoice(s:V10,action:'leave'|'survey'|'risk',rand=Mat
 export function abandonTacticalCapture(s:V10):V10{
  if(!s.capture||!s.field||!s.run)return s;
  const n=copy(s) as V10;
+ if(s.run.firstTutorial&&s.capture.hunt?.tutorial&&s.capture.species==='rabbit'){
+  const field=n.field!;
+  field.tiles[field.position]='animal';
+  field.wildlifeSpecies={...field.wildlifeSpecies,[field.position]:'rabbit'};
+  field.seenSpecies=field.seenSpecies?.filter(species=>species!=='rabbit');
+  field.wildlifeIndex=field.position;field.encountered=false;
+  n.capture=null;
+  n.lastOutcome='탐사 지도로 돌아왔습니다. 토끼를 다시 찾으려면 한 걸음 물러난 뒤 흔적에 접근하세요.';
+  return n;
+ }
+ recordCapture(n.run,s.capture.species,'failed');
  n.capture=null;n.threat=cap(n.threat+5);n.field!.encountered=remainingWildlife(n.field!).length===0;
  n.lastOutcome='안전 확보 실패: 개체 포획을 중단했습니다. 현장 지도로 복귀했으며 추가 물자 수색이나 철수가 가능합니다.';
  log(n,'전술 포획 중단',n.lastOutcome,'info');
@@ -845,14 +994,14 @@ export function leaveField(s:V10,kind='조기 철수'):V10{
  const fraction=isFull?1:.30;
  const score=Math.floor(run.loot*fraction);
  // Loot credited during a mission is provisional until a valid extraction route is reached.
- const deposited=run.earned??freshFieldEarnings();
- const kept={scrap:Math.floor(deposited.scrap*fraction),knowledge:Math.floor(deposited.knowledge*fraction),clues:Math.floor(deposited.clues*fraction)};
+ const deposited={...freshFieldEarnings(),...run.earned};
+ const kept={scrap:Math.floor(deposited.scrap*fraction),knowledge:Math.floor(deposited.knowledge*fraction),clues:Math.floor(deposited.clues*fraction),parts:Math.floor(deposited.parts*fraction),food:Math.floor(deposited.food*fraction)};
  n.scrap=Math.max(0,n.scrap-(deposited.scrap-kept.scrap));
  n.knowledge=Math.max(0,n.knowledge-(deposited.knowledge-kept.knowledge));
  n.clues=Math.max(0,n.clues-(deposited.clues-kept.clues));
  const bonuses={parts:Math.floor(score/3),food:Math.floor(score/4),credits:score*22};
- n.parts+=bonuses.parts;n.food+=bonuses.food;n.credits+=bonuses.credits;
- n.lastFieldSummary={region:run.region,reason:kind,steps:field.steps,clues:field.clues,loot:score,rewards:{...kept,...bonuses},captures:[...(run.captures??[])]};
+ n.parts=Math.max(0,n.parts-deposited.parts+kept.parts+bonuses.parts);n.food=Math.max(0,n.food-deposited.food+kept.food+bonuses.food);n.credits+=bonuses.credits;
+ n.lastFieldSummary={region:run.region,reason:kind,steps:field.steps,clues:field.clues,loot:score,rewards:{...kept,parts:kept.parts+bonuses.parts,food:kept.food+bonuses.food,credits:bonuses.credits},captures:[...(run.captures??[])],choices:run.choices};
  n.suppliesCollected+=score;n.encounters++;
  returnUnusedRunSupplies(n,run,false);
  n.run=null;n.stamina=exhausted?50:100;n.field=null;n.capture=null;
@@ -882,6 +1031,7 @@ export function performVeiledHunt(s:V10,command:import('./hidden-hunt').HuntComm
   n.lastOutcome=`${specs.find(x=>x.id===outcome.state.species)?.name} 은신 추적 성공. ${outcome.state.captureMethod==='cage'?'유인 우리':outcome.state.captureMethod==='calm'?'진정 접근':'직접 추적·그물'}로 보호 이송 준비 완료.`;
   log(n,'발자국 역추적 · 포획 성공',n.lastOutcome,'good');
  }else if(outcome.lost){
+  if(outcome.state.tutorial)return n;
   n.mind=cap(n.mind-outcome.penalty.hp);
   if(outcome.penalty.parts>0){
    if(n.parts>=outcome.penalty.parts)n.parts-=outcome.penalty.parts;
@@ -891,11 +1041,22 @@ export function performVeiledHunt(s:V10,command:import('./hidden-hunt').HuntComm
   n.food=Math.max(0,n.food-outcome.penalty.food);
   n.infection=cap(n.infection+outcome.penalty.infection);
   n.threat=cap(n.threat+outcome.penalty.threat);
-  n.field!.encountered=true;
+  n.field!.encountered=remainingWildlife(n.field!).length===0;
+  recordCapture(n.run,outcome.state.species,'failed');
   n.capture=null;
   n.lastOutcome=outcome.state.resultText+` 피해: 정신력 -${outcome.penalty.hp}, 부품 -${outcome.penalty.parts}, 식량 -${outcome.penalty.food}, 감염 +${outcome.penalty.infection}.`;
   log(n,'은신 추적 실패',n.lastOutcome,'bad');
  }
+ return n;
+}
+export function retryTrainingHunt(s:V10):V10{
+ const hunt=s.capture?.hunt;
+ if(!s.run||!s.field||s.field.combat||s.pending||!hunt?.tutorial||hunt.outcome!=='escaped')return s;
+ const n=copy(s) as V10;
+ const next=newHunt(hunt.species,(hunt.seed+7919)>>>0,true,huntSize(hunt));
+ next.revealed=[...hunt.revealed];next.actions=hunt.maxActions;next.maxActions=hunt.maxActions;
+ n.capture!.hunt=next;
+ n.lastOutcome='새로운 흔적이 들립니다. 반향으로 방향을 다시 좁혀 보세요.';
  return n;
 }
 export function placeTacticalDevice(s:V10,position:number,kind:DeviceKind):V10{
