@@ -222,6 +222,7 @@ body:has(.is-dialog-guide[data-step=night-confirm]) .ark-night-outcome [data-nig
 .ark-medic-guide dd { margin: 3px 0 0; color: #f0ded0; font-size: .85rem; }
 .ark-medic-guide dt { font-size: .85rem; font-weight: 700; }
 .ark-calibration button[data-lesson-ready=true], .ark-neural-puzzle button[data-lesson-ready=true] { outline: 2px solid #f4d485; outline-offset: 2px; }
+.ark-patch-board[data-guided=true] .ark-wire-inputs:first-child button:not(:disabled), .ark-patch-board button[data-guide-match=true], .ark-neural-puzzle[data-guided=true] .ark-neural-sliders, .ark-neural-puzzle[data-guided=true] .ark-neural-fragments:not(.reference) { outline: 2px solid #f4d485; outline-offset: 2px; }
 @media (max-width: 500px) { .ark-medic-guide dl { grid-template-columns: 1fr; } }
 .ark-staff-three-actions [data-lesson=true]:not(:disabled) { outline: 2px solid #f5d386; background: #4f3c28; }
 .v40-discovery-scene.ark-capture-specimen[data-capture-motion] img { animation: ark-capture-settle .58s ease-out both; }

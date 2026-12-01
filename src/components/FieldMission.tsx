@@ -47,6 +47,7 @@ import {
   type HuntSetting,
   type HuntTool,
 } from "@/lib/hidden-hunt";
+import {huntTutorialGuide} from "@/lib/hidden-hunt";
 import {
   ArrowLeft,
   Package,
@@ -530,6 +531,7 @@ export default function FieldMission({
         })()
       : null;
   const species = hunt ? HUNT_TRAITS[hunt.species] : null;
+  const captureLesson=hunt?huntTutorialGuide(hunt):null;
   const activeMode = tools.find((x) => x.kind === mode)!;
   const danger =
     !!hunt && ["wolf", "lynx", "mutant", "chimera"].includes(hunt.species);
@@ -616,7 +618,7 @@ export default function FieldMission({
         cache:'아래쪽 노란 보급 상자 칸으로 이동해 회수하세요.',
       } as Record<string,string>)[field.tutorialStep]}</span></div>}
       {hunt?.tutorial&&<aside className="ark-capture-brief" aria-label="이브 포획 안내">
-        <b>EVE · 토끼 구조</b>
+        <b>{captureLesson?.title??"EVE · 토끼 구조"}</b>
         {huntEnded
           ? <div role="status"><p>포획 실패. 토끼가 풀숲으로 달아났습니다.</p><button type="button" onClick={()=>{
               setMode('search');
@@ -625,7 +627,7 @@ export default function FieldMission({
               setHuntEffect(null);
               onRetryHunt();
             }}>새 흔적 추적</button>{canAssistTrainingCapture(state)&&<button className="ark-eve-rescue" type="button" onClick={onCaptureAssist}>EVE에게 한 번 맡기기</button>}</div>
-          : <p>소리 측정을 쓰면 신호가 들린 구역이 지도에 표시됩니다. 「흔적 조사」를 선택한 뒤 풀숲을 눌러 보세요. 토끼를 발견하면 같은 칸을 다시 눌러 그물을 던지거나, 먹이와 유인 우리로 잡을 수 있습니다.</p>}
+          : <p>{captureLesson?.body}</p>}
       </aside>}
       <div className="v33-hud" aria-label="탐사 생존 상태">
         <Status
@@ -909,6 +911,7 @@ export default function FieldMission({
                         type="button"
                         key={i}
                         data-hunt-cell={i}
+                        data-tour={captureLesson?.cell===i&&((captureLesson.target==="hunt-capture"&&mode==="net"&&captureMethod==="net")||(captureLesson.target!=="hunt-capture"&&mode==="search"))?captureLesson.target:undefined}
                         onClick={() => {if(!suppressHuntClick.current)tap(i)}}
                         disabled={hunt.outcome !== "playing"}
                         aria-label={`${Math.floor(i / size) + 1}행 ${(i % size) + 1}열 · ${label}${obj ? " · " + obj.kind + " 설치됨" : ""}`}
@@ -923,6 +926,7 @@ export default function FieldMission({
                           />
                         )}
                         <PixelFoliage variant={((i%size)*7+Math.floor(i/size)*11+hunt.seed)%5} />
+                        {captureLesson?.target==='hunt-escape'&&captureLesson.cell===i&&!opened&&<span className="v33-rustle v35-inspected-rustle" aria-label="흔들리는 풀숲 · 도주 방향 단서"/>}
                         {opened && (
                           <span className="v34-clear-mark" aria-hidden="true">
                             {recent ? "◈" : "·"}
@@ -1417,7 +1421,7 @@ export default function FieldMission({
             </div>
           </div>
         </div>
-        <aside className="v33-side-console">{hunt&&<div className="ark-capture-primary"><div className="ark-capture-status"><span>경계 <b>{hunt.fear}%</b></span><span>역추적 <b>{hunt.predator}%</b></span></div><div className="ark-capture-strip ark-capture-side-tools" data-tour="hunt-tools"><button type="button" onClick={()=>{if(sound)try{const a=new AudioContext();const osc=a.createOscillator(),gain=a.createGain();osc.type='sine';osc.frequency.setValueAtTime(240,a.currentTime);osc.frequency.exponentialRampToValueAtTime(90,a.currentTime+.32);gain.gain.setValueAtTime(.07,a.currentTime);gain.gain.exponentialRampToValueAtTime(.001,a.currentTime+.35);osc.connect(gain);gain.connect(a.destination);osc.start();osc.stop(a.currentTime+.36);osc.onended=()=>{void a.close()};}catch{}onHunt({type:'wait'})}} disabled={hunt.actions<=0||hunt.outcome!=='playing'} title="1행동 · 소음 억제 후 실제 이동 위치를 4개 구역으로 청취합니다."><Radio size={16}/> 소리 측정</button><div className="ark-method-picker" role="group" aria-label="포획 방식 선택"><span className="ark-method-option" data-tip="위치를 예측해 던집니다 · 행동 1회 · 빗나가면 경계가 오릅니다."><button type="button" disabled={huntEnded} aria-pressed={mode==='net'&&captureMethod==='net'} onClick={()=>{setMode('net');setNotice('');setCaptureMethod('net')}}><Target size={14}/> 직접 그물</button></span><span className="ark-method-option" data-tip={hunt.trap?`이미 설치됨 · 남은 ${hunt.trap.life}턴`:!run.gear.includes('cage')&&!hunt.tutorial?'출격 장비에서 유인 우리를 준비하세요.':'선택한 칸에 설치 · 먹이와 소리로 유인 · 최대 6턴 자동 포획'}><button type="button" aria-pressed={mode==='net'&&captureMethod==='cage'} disabled={huntEnded||(!run.gear.includes('cage')&&!hunt.tutorial)||!!hunt.trap} onClick={()=>{setMode('net');setNotice('');setCaptureMethod('cage')}}><Target size={14}/> 유인 우리</button></span></div></div><div className="ark-hunt-sonar" aria-label="반향 탐지" role="group"><div className="ark-hunt-sonar-head"><b>반향 추적계</b><span>{sonarSector?`${sonarSector}쪽 추정`:"청음 대기"}</span></div><div className="ark-sonar-sectors" role="img" aria-label={sonarSector?`${sonarSector} 사분면에서 생체 반향이 감지됨`:"아직 추정 구역 없음"}>{sonarDirections.map((label,i)=><span key={label} data-active={sonarZone===i}>{label}</span>)}<i aria-hidden="true"/></div><small>{zoneActive?"지도에 표시된 구역에서 신호가 들렸습니다. 풀숲을 조사해 정확한 위치를 찾으세요.":cameraZoneActive?"CCTV의 과거 위치 기록입니다.":"소리 측정을 쓰면 신호가 들린 구역이 지도에 표시됩니다."}</small></div><button className="ark-search-button" type="button" disabled={huntEnded} aria-pressed={mode==='search'} onClick={()=>{setMode('search');setNotice('')}}><Search size={14}/> 흔적 조사</button></div>}{!run.firstTutorial&&field.worldShift&&field.worldShift.lastStep>=0&&field.steps-field.worldShift.lastStep<=3&&<div className="ark-spore-warning" role="status" aria-live="polite"><b>현장 탐지 정보 갱신</b><span>{field.worldShift.notice}</span></div>}      {threatSignal&&!field.combat&&<aside className={'field-live-warning '+(threatSignal.warning?'is-alert':'')} role="status" aria-live="polite"><div><strong>{threatSignal.warning?'즉시 엄폐 · 발각 직전':threatSignal.stage==='patrol'?'외곽 순찰':threatSignal.stage==='investigate'?'소음 수색':threatSignal.stage==='search'?'마지막 목격 위치 수색':threatSignal.alert>=35?'추격 중':'접근 신호'}</strong><small>{blind&&!threatSignal.warning?"방향은 위협 청음으로 확인":`${threatSignal.direction} · ${threatSignal.distance}`} · 경계 {threatSignal.alert}%</small></div><div className="field-live-signal" aria-label={'청음 세기 '+threatSignal.strength+'%'}>{[1,2,3,4,5,6,7,8,9,10].map(i=><i key={i} className={threatSignal.strength>=i*10?'active':''} style={{height:8+i*2}}/>)}</div></aside>}
+        <aside className="v33-side-console">{hunt&&<div className="ark-capture-primary"><div className="ark-capture-status"><span>경계 <b>{hunt.fear}%</b></span><span>역추적 <b>{hunt.predator}%</b></span></div><div className="ark-capture-strip ark-capture-side-tools" data-tour="hunt-tools"><button type="button" onClick={()=>{if(sound)try{const a=new AudioContext();const osc=a.createOscillator(),gain=a.createGain();osc.type='sine';osc.frequency.setValueAtTime(240,a.currentTime);osc.frequency.exponentialRampToValueAtTime(90,a.currentTime+.32);gain.gain.setValueAtTime(.07,a.currentTime);gain.gain.exponentialRampToValueAtTime(.001,a.currentTime+.35);osc.connect(gain);gain.connect(a.destination);osc.start();osc.stop(a.currentTime+.36);osc.onended=()=>{void a.close()};}catch{}onHunt({type:'wait'})}} disabled={hunt.actions<=0||hunt.outcome!=='playing'} data-tour={captureLesson?.target==="hunt-listen"?"hunt-listen":undefined} title="1행동 · 소음 억제 후 실제 이동 위치를 4개 구역으로 청취합니다."><Radio size={16}/> 소리 측정</button><div className="ark-method-picker" role="group" aria-label="포획 방식 선택"><span className="ark-method-option" data-tip="위치를 예측해 던집니다 · 행동 1회 · 빗나가면 경계가 오릅니다."><button type="button" disabled={huntEnded} aria-pressed={mode==='net'&&captureMethod==='net'} data-tour={captureLesson?.target==="hunt-capture"&&(mode!=="net"||captureMethod!=="net")?"hunt-capture":undefined} onClick={()=>{setMode('net');setNotice('');setCaptureMethod('net')}}><Target size={14}/> 직접 그물</button></span><span className="ark-method-option" data-tip={hunt.trap?`이미 설치됨 · 남은 ${hunt.trap.life}턴`:!run.gear.includes('cage')&&!hunt.tutorial?'출격 장비에서 유인 우리를 준비하세요.':'선택한 칸에 설치 · 먹이와 소리로 유인 · 최대 6턴 자동 포획'}><button type="button" aria-pressed={mode==='net'&&captureMethod==='cage'} disabled={huntEnded||(!run.gear.includes('cage')&&!hunt.tutorial)||!!hunt.trap} onClick={()=>{setMode('net');setNotice('');setCaptureMethod('cage')}}><Target size={14}/> 유인 우리</button></span></div></div><div className="ark-hunt-sonar" aria-label="반향 탐지" role="group"><div className="ark-hunt-sonar-head"><b>반향 추적계</b><span>{sonarSector?`${sonarSector}쪽 추정`:"청음 대기"}</span></div><div className="ark-sonar-sectors" role="img" aria-label={sonarSector?`${sonarSector} 사분면에서 생체 반향이 감지됨`:"아직 추정 구역 없음"}>{sonarDirections.map((label,i)=><span key={label} data-active={sonarZone===i}>{label}</span>)}<i aria-hidden="true"/></div><small>{zoneActive?"지도에 표시된 구역에서 신호가 들렸습니다. 풀숲을 조사해 정확한 위치를 찾으세요.":cameraZoneActive?"CCTV의 과거 위치 기록입니다.":"소리 측정을 쓰면 신호가 들린 구역이 지도에 표시됩니다."}</small></div><button className="ark-search-button" data-tour={captureLesson&&["hunt-trail","hunt-escape"].includes(captureLesson.target)&&mode!=="search"?captureLesson.target:undefined} type="button" disabled={huntEnded} aria-pressed={mode==='search'} onClick={()=>{setMode('search');setNotice('')}}><Search size={14}/> 흔적 조사</button></div>}{!run.firstTutorial&&field.worldShift&&field.worldShift.lastStep>=0&&field.steps-field.worldShift.lastStep<=3&&<div className="ark-spore-warning" role="status" aria-live="polite"><b>현장 탐지 정보 갱신</b><span>{field.worldShift.notice}</span></div>}      {threatSignal&&!field.combat&&<aside className={'field-live-warning '+(threatSignal.warning?'is-alert':'')} role="status" aria-live="polite"><div><strong>{threatSignal.warning?'즉시 엄폐 · 발각 직전':threatSignal.stage==='patrol'?'외곽 순찰':threatSignal.stage==='investigate'?'소음 수색':threatSignal.stage==='search'?'마지막 목격 위치 수색':threatSignal.alert>=35?'추격 중':'접근 신호'}</strong><small>{blind&&!threatSignal.warning?"방향은 위협 청음으로 확인":`${threatSignal.direction} · ${threatSignal.distance}`} · 경계 {threatSignal.alert}%</small></div><div className="field-live-signal" aria-label={'청음 세기 '+threatSignal.strength+'%'}>{[1,2,3,4,5,6,7,8,9,10].map(i=><i key={i} className={threatSignal.strength>=i*10?'active':''} style={{height:8+i*2}}/>)}</div></aside>}
       {field.originFragments&&Object.keys(field.originFragments).length>0&&<aside className="ark-fragment-notice">기록 조각 신호 · 이 지역 미회수 {Object.keys(field.originFragments).length}개 · {blind?'기록 잔향을 청음해 추적':'밝혀진 조각 칸으로 이동해 확보'}</aside>}
       {!hunt&&!field.combat&&sporeCells.some(i=>fieldVisible(field,i,visionRange,directionalLight))&&<aside className="ark-spore-warning" role="status"><b>포자 · 확인 {sporeCells.filter(i=>fieldVisible(field,i,visionRange)).length}칸</b><span>{fieldSporeNearby(field)?'오염원 인접 · 이탈 권장':'오염 구역 확인'} · {run.firstTutorial?'첫 탐사 · 확산 안전 보정':'포자는 주변으로 퍼집니다. 오염원에서 벗어나고 필터를 사용하세요.'} · {run.gear.includes('filter')?'필터 장착':'필터 없음'}{!run.firstTutorial&&(field.sporeSpread?.lastGrowth??[]).some(i=>fieldVisible(field,i,visionRange))&&<strong> · 새 오염 +{(field.sporeSpread?.lastGrowth??[]).filter(i=>fieldVisible(field,i,visionRange)).length}칸</strong>}</span></aside>}
 

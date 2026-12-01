@@ -1,6 +1,22 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,f);
 const g=require('../src/lib/game-v10.ts'),field=require('../src/lib/tactical-field.ts'),sim=require('../src/lib/sim.ts'),care=require('../src/lib/care-interactions.ts'),archive=require('../src/lib/specimen-archive.ts'),security=require('../src/lib/security.ts');
+const {newHunt,performHuntAction,huntTutorialGuide}=require('../src/lib/hidden-hunt.ts');
+for(let seed=0;seed<100;seed++){
+ let hunt=newHunt('rabbit',seed,true);
+ assert.equal(huntTutorialGuide(hunt).target,'hunt-listen');
+ hunt=performHuntAction(hunt,{type:'wait'}).state;
+ const trail=huntTutorialGuide(hunt);assert.equal(trail.target,'hunt-trail');
+ hunt=performHuntAction(hunt,{type:'search',cell:trail.cell}).state;
+ const escape=huntTutorialGuide(hunt);assert.equal(escape.target,'hunt-escape');
+ assert.deepEqual(huntTutorialGuide(JSON.parse(JSON.stringify(hunt))),escape);
+ hunt=performHuntAction(hunt,{type:'search',cell:escape.cell}).state;
+ const net=huntTutorialGuide(hunt);assert.equal(net.target,'hunt-capture');
+ hunt=performHuntAction(hunt,{type:'net',cell:net.cell,method:'net'}).state;
+ assert.equal(hunt.outcome,'caught');assert.equal(huntTutorialGuide(hunt),null);
+ assert.equal(huntTutorialGuide(newHunt('rabbit',seed,false)),null);
+}
+console.log('PASS first capture guide follows actual actions and resumes its trail after saving');
 assert.equal(field.fieldVision('rail',true,true,3),0);
 assert.equal(field.fieldVision('tunnels',true,false),2);
 const rail=field.createField(14,'rail');rail.originFragments={[rail.wildlifeIndex]:5};assert.equal(field.acousticBearing(rail,'fragment').kind,'fragment');assert.equal(field.acousticBearing(rail,'exit').kind,'exit');

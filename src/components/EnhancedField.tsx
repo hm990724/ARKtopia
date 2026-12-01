@@ -37,10 +37,13 @@ function CombatGauge({label,value,max=100,kind}:{label:string;value:number;max?:
 function CombatArena({state,onAction,playSound}:CombatProps){
  const b=state.field!.combat!,run=state.run!;
  const [turn,setTurn]=useState<TurnPreview|null>(null),[impact,setImpact]=useState(false);
+ const arena=useRef<HTMLElement>(null);
  const locked=useRef(false),timers=useRef<number[]>([]),latest=useRef({state,onAction});
  useEffect(()=>{latest.current={state,onAction}},[state,onAction]);
  useEffect(()=>()=>{timers.current.forEach(t=>window.clearTimeout(t));locked.current=false},[]);
  function act(action:CombatAction){
+  const dialogs=document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  if(dialogs.length&&dialogs[dialogs.length-1]!==arena.current)return;
   if(locked.current||combatBlock(state,action))return;
   const after=resolveCombat(state,action);if(after===state)return;
   locked.current=true;const preview={action,before:state,after,feedback:combatTurnFeedback(state,after)};setTurn(preview);setImpact(false);
@@ -62,7 +65,7 @@ function CombatArena({state,onAction,playSound}:CombatProps){
   },reduced?220:980));
  }
  useEffect(()=>{
-  const key=(event:KeyboardEvent)=>{if(event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||locked.current)return;const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(target.tagName)))return;const item=actionDeck.find(x=>x.key===event.key);if(item){event.preventDefault();event.stopPropagation();act(item.id)}};
+ const key=(event:KeyboardEvent)=>{if(event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||locked.current)return;const dialogs=document.querySelectorAll('[role="dialog"][aria-modal="true"]');if(dialogs.length&&dialogs[dialogs.length-1]!==arena.current)return;const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(target.tagName)))return;const item=actionDeck.find(x=>x.key===event.key);if(item){event.preventDefault();event.stopPropagation();act(item.id)}};
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
  });
  const companions=(run.companions??[run.companion]).filter((id):id is CrewId=>!!id&&!!state.crew?.members.some(m=>m.id===id&&m.mind>0&&m.hp>0));
@@ -72,7 +75,7 @@ function CombatArena({state,onAction,playSound}:CombatProps){
  const staggered=display.field?.combat?.stagger??false;
  const critical=integrity<=30||display.mind<=30;
  const activeAction=turn?.action??'idle';
- return createPortal(<div className="v74-combat-shade ark-combat-shade ark-battle-shade" data-critical={critical} role="presentation"><section className="v74-combat ark-battle" data-critical={critical} role="dialog" aria-modal="true" aria-labelledby="v74-combat-title" aria-describedby="v74-combat-intent">
+ return createPortal(<div className="v74-combat-shade ark-combat-shade ark-battle-shade" data-critical={critical} role="presentation"><section ref={arena} className="v74-combat ark-battle" data-critical={critical} role="dialog" aria-modal="true" aria-labelledby="v74-combat-title" aria-describedby="v74-combat-intent">
  <header className="ark-battle-header"><div><span>ARK / FIELD ENGAGEMENT</span><h3 id="v74-combat-title">{enemyName}</h3></div><div className="ark-battle-round"><small>ROUND</small><b>{String(b.round).padStart(2,'0')} / {combatRoundLimit(b)}</b></div></header>
  <div className="ark-battle-hud">
  <div className="ark-battle-secondary"><CombatGauge label="정신력" value={display.mind} kind="mind"/><CombatGauge label="현장 ST" value={display.stamina} kind="stamina"/><CombatGauge label="EVE 코어" value={display.eve} kind="eve"/><CombatGauge label="전력" value={display.power} kind="power"/><CombatGauge label="감염" value={display.infection} kind="infection"/></div>

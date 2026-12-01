@@ -40,6 +40,16 @@ export function observationAge(state:HuntState,cell:number):number{
  const evidence=observedEvidence(state,cell);
  return evidence?Math.max(0,state.turn-evidence.turn):-1;
 }
+export function huntTutorialGuide(state:HuntState){
+ if(!state.tutorial||state.outcome!=='playing')return null;
+ if(state.scanTurn===undefined)return {target:'hunt-listen',title:'포획 실습 · 소리로 범위 좁히기',body:'풀숲에서는 모습이 보이지 않습니다. 「소리 측정」을 쓰면 소리가 들린 구역이 지도에 표시됩니다. 먼저 소리를 들어 보세요.'};
+ if(state.lastSearch?.found&&state.lastSearch.cell===state.position)return {target:'hunt-capture',cell:state.position,title:'포획 실습 · 그물 던지기',body:'토끼를 찾았습니다. 「직접 그물」을 선택한 뒤 노란 칸의 가운데를 눌러 던져 보세요. 그물이 닿아야 포획이 완료됩니다.'};
+ const trail=state.trail?.[0]?.cell??state.previous;
+ if(state.searchedAt[String(trail)]===undefined)return {target:'hunt-trail',cell:trail,title:'포획 실습 · 지나간 자리 조사',body:'「흔적 조사」를 선택하고 노란 칸을 눌러 풀숲을 살펴보세요. 발자국은 토끼가 지나간 자리입니다. 그 자리에 지금도 있다는 뜻은 아닙니다.'};
+ const size=huntSize(state),dx=state.position%size-trail%size,dy=Math.floor(state.position/size)-Math.floor(trail/size);
+ const direction=(dy<0?'위쪽':dy>0?'아래쪽':'')+(dx<0?' 왼쪽':dx>0?' 오른쪽':'');
+ return {target:'hunt-escape',cell:state.position,title:'포획 실습 · 도망간 방향 좇기',body:`발자국이 ${direction.trim()||'다른 풀숲'}으로 이어집니다. 지금은 그물을 던지기 전에 노란 풀숲을 조사해 보세요. 다음 탐사에서는 발자국과 풀의 흔들림으로 도망간 곳을 직접 예상해야 합니다.`};
+}
 
 export type HuntState={
  version:35;trap?:{cell:number;life:number;armedTurn?:number}|null;calmProgress?:number;captureMethod?:CaptureMethod;size?:6|8;trail?:{cell:number;turn:number}[];species:AnimalId;tutorial:boolean;seed:number;turn:number;actions:number;maxActions:number;

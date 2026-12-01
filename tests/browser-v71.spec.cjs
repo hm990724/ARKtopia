@@ -153,6 +153,13 @@ test('mobile combat keeps all actions available and previews the signal jamming 
  await expect(tray.getByRole('button')).toHaveCount(7);
  for(const button of await tray.getByRole('button').all())await expect(button).toBeInViewport({ratio:1});
  await expect(tray.getByRole('button',{name:/EVE 펄스/})).toContainText('전력 −5');
+ await page.evaluate(()=>{
+  const modal=document.createElement('section');modal.id='combat-input-blocker';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');document.body.append(modal);
+ });
+ await page.keyboard.press('5');
+ await expect(page.locator('.ark-battle-stage')).toHaveAttribute('data-phase','ready');
+ expect((await state(page)).power).toBe(fight.power);
+ await page.locator('#combat-input-blocker').evaluate(modal=>modal.remove());
  await page.keyboard.press('5');
  await expect(page.locator('.ark-battle-stage')).toHaveAttribute('data-phase','impact');
  expect(await page.evaluate(()=>window.combatSoundPhases.length>0&&window.combatSoundPhases.every(phase=>phase==='windup'))).toBe(true);
@@ -296,6 +303,18 @@ test('a legacy archive signal plays and preserves its fake-signal outcome',async
  await expect(report).toBeHidden();
 });
 async function captureRabbitFromClues(page){
+ if((await state(page)).capture?.hunt.tutorial){
+  await page.locator('[data-tour="hunt-listen"]').click();
+  await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 지나간 자리 조사')).toBeVisible();
+  if(await page.locator('[data-tour="hunt-trail"]').getAttribute('data-hunt-cell')===null)await page.locator('[data-tour="hunt-trail"]').click();
+  await page.locator('[data-tour="hunt-trail"][data-hunt-cell]').click();
+  await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 도망간 방향 좇기')).toBeVisible();
+  await page.locator('[data-tour="hunt-escape"]').click();
+  await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 그물 던지기')).toBeVisible();
+  await page.locator('[data-tour="hunt-capture"]').click();
+  await page.locator('[data-tour="hunt-capture"][data-hunt-cell]').click();
+  return;
+ }
  await page.getByRole('button',{name:'소리 측정',exact:true}).click();
  const echo=page.locator('.v69-echo-zone[data-hunt-cell]');
  await expect(echo).toHaveCount(9);
@@ -314,11 +333,11 @@ async function captureRabbitFromClues(page){
  }
  throw new Error('No rabbit found in the audible sector');
 }
-test('first capture allows independent investigation and shows the rabbit alone',async({page})=>{
+test('first capture teaches the trail and fleeing direction before the net and shows the rabbit alone',async({page})=>{
  let s=beginGame('medic','generator');s=startRun(s,'garden',['flashlight','filter']);s.tutorialStep=2;s.capture=createCapture('rabbit',true,123);
  await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
- await expect(page.getByRole('complementary',{name:'이브 포획 안내'})).toContainText('흔적 조사');
- await expect(page.locator('.v61-tour-overlay.is-field-guide')).toHaveCount(0);
+ await expect(page.getByRole('complementary',{name:'이브 포획 안내'})).toContainText('소리 측정');
+ await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 소리로 범위 좁히기')).toBeVisible();
  await captureRabbitFromClues(page);
  await expect.poll(async()=> (await state(page)).pending).toBe('rabbit');
  const art=page.locator('.ark-capture-specimen');
@@ -569,6 +588,25 @@ async function completeGuidedCalibration(panel){
  for(let i=0;i<Math.abs(bias);i++)await panel.getByRole('button',{name:bias>0?'신호 높이 증가':'신호 높이 감소'}).click();
  await expect(record).toBeEnabled();await record.click();
 }
+for(const ap of [0,4])test(`first transfer approval leads to night wiring without overlapping guidance at AP ${ap}`,async({page})=>{
+ const {makeAnimal}=require('../src/lib/sim.ts');
+ const s=beginGame('medic','generator');s.tutorialStep=6;s.ap=ap;
+ s.tutorialArchiveReviewPending=true;s.headquarters.firstReport=true;s.headquarters.pendingAnimal='rabbit';
+ s.onboardingSeen=['first-care-route','first-care-camera-on','first-care-camera-done'];
+ const rabbit=makeAnimal('rabbit',1);Object.assign(rabbit,{memory:100,hp:100,stress:10,contamination:0,sickness:0});s.animals=[rabbit];
+ await seed(page,s);
+ await expect(page.getByLabel('EVE 튜토리얼: 06 · 본부 생체 인계')).toBeVisible();
+ await expect(page.getByRole('button',{name:'생체 이송 승인 대기',exact:true})).toBeVisible();
+ await page.locator('[data-tour="hq-transfer"]').click();
+ await expect(page.getByRole('heading',{name:'밤이 오기 전에'})).toHaveCount(0);
+ await page.getByRole('button',{name:'첫 토끼 생체 이송 승인'}).click();
+ await expect.poll(async()=> (await state(page)).headquarters.transferred.includes('rabbit')).toBe(true);
+ expect((await state(page)).ap).toBe(ap);
+ await page.locator('[data-tour="night-end"]').click();
+ await expect(page.getByRole('heading',{name:'밤이 오기 전에'})).toBeVisible();
+ await expect(page.getByLabel('EVE 튜토리얼: 야간 운영 실습')).toContainText('직접 연결');
+ await expect(page.getByRole('button',{name:'배선 실습 후 하루 종료'})).toBeDisabled();
+});
 async function completeGuidedResonance(page,stage,day){
  const puzzle=page.getByRole('dialog',{name:'공명 신호 조율'});
  const confirm=puzzle.getByRole('button',{name:/공명 기록 확정/});

@@ -33,7 +33,7 @@ import {findEndingArt,endingArtworkCandidates} from '@/lib/ending-art';
 import {mainEndingSlot} from '@/lib/ending-sequence';
 import {V10,beginGame,loadGame,regions,gearData,RegionId,Gear,incidentDefs,doBase,purchase,handleMutant,type MutantDecision,buildFacility,facilityRecipes,type FacilityId,startRun,moveField,tickAutonomousSpores,tickFieldPursuit,listenField,welfareYield,leaveField,resolveFieldChoice,abandonTacticalCapture,placeTacticalDevice,removeTacticalDevice,executeTacticalTurn,predictTacticalMove,authorizeTacticalSeal,performVeiledHunt,retryTrainingHunt,rescueChoice,captureChance,useFieldMedkit as performFieldMedkit,toggleFieldLight,resolveIncident,previewIncident,incidentResourceCosts,getDayEndBlocker,previewNight,resolveNightTransition,incidentWeight,getNightCircuitState,extract,finish,runPathology,resolvePathologyEvent,type PathologyMethod,registerFullResonance,resolveHeadquarters,requestHeadquartersTransfer,staffTransferIssues,type HeadquartersChoice,type NightChoice,type FieldSettlement} from '@/lib/game-v10';
 import {fieldListeningLessons,type DeviceKind,type Pace,type FieldTutorialStep} from '@/lib/tactical-field';
-import {huntSize,type HuntMode,type CaptureMethod} from '@/lib/hidden-hunt';
+import {huntSize,huntTutorialGuide,type HuntMode,type CaptureMethod} from '@/lib/hidden-hunt';
 import {CARE_ACTIONS,careDailyBlock,careMastery,getCareScenario,resolveCareChoice,quickCare,type CareAction} from '@/lib/care-interactions';
 import {BaseUpgrades,ReactionStage} from './EnhancedField';
 import {FacilityPowerDispatch,NightDispatchForecast} from './FacilityPowerDispatch';
@@ -980,7 +980,9 @@ const visibleTourTargets=['hq-transfer','night-end','first-signal','region','lau
  function focusTutorial(target:string){if(!visibleTourTargets.includes(target))return;const el=document.querySelector<HTMLElement>(tutorialSelector(target));if(!el)return;el.scrollIntoView({behavior:'smooth',block:'nearest',inline:'nearest'});el.classList.remove('v46-tour-arrival');void el.offsetWidth;el.classList.add('v46-tour-arrival');}
 
 const fieldTutorialActive=!!(tab==='expedition'&&tutorialStep===2&&s?.run?.firstTutorial&&s.field?.tutorialStep&&!s.capture&&!s.pending);
+const captureTutorial=tab==='expedition'&&s?.capture?.hunt?huntTutorialGuide(s.capture.hunt):null;
 const tourGuide=(!s||guideDismissed)?null:(():{target:string;title:string;body:string;nav?:Tab;advisory?:boolean;insideDialog?:boolean}|null=>{
+ if(captureTutorial)return captureTutorial;
  if(nightView&&!nightWiringOpen&&(guidedNight||!s.onboardingSeen?.includes('night-controls'))){
   const title='야간 운영 실습';
   const step=guidedNight?(fuseState?.completed?'night-confirm':'night-circuit'):!nightGuideSelected?'night-choice':
@@ -1046,7 +1048,7 @@ const tourGuide=(!s||guideDismissed)?null:(():{target:string;title:string;body:s
  if(tutorialStep===7)return {target:'workshop',title:'07 · 병리·검시실 복구',body:'강화 화면에서 고철 9 · 부품 2 · 전력 10으로 병리 장비를 복구하세요. 생존 개체는 안전 검사를, 사망 개체는 사후 검시를 할 수 있습니다.',nav:'upgrades'};
  return {target:'cctv-tab',title:'08 · CCTV 대응 체험',body:'CCTV에 들어가면 EVE가 첫 사용법을 안내합니다. 이상 경보는 음성 교감·봉쇄·진정, 탈출은 추적 후 재격리로 대응하세요.',nav:'cctv'};
 })();
-const tutorialModalBusy=!!(pathologyTask||wiringOpen||nightWiringOpen||operation||emergencyTask||incidentTask!==null||cinematic||aftermath||captureReveal||fieldRewardModal||nightView||memoryTarget||careDialog||result||awakening||inspect||confirmRestart||talk.length||(s?.run&&!fieldTutorialActive)||s?.pending||s?.pendingIncident||s?.headquarters?.pendingScene||s?.crew?.pendingTermination||s?.crew?.pendingNightVote);
+const tutorialModalBusy=!!(pathologyTask||wiringOpen||nightWiringOpen||operation||emergencyTask||incidentTask!==null||cinematic||aftermath||captureReveal||fieldRewardModal||nightView||memoryTarget||careDialog||result||awakening||inspect||confirmRestart||talk.length||(s?.run&&!fieldTutorialActive&&!captureTutorial)||s?.pending||s?.pendingIncident||s?.headquarters?.pendingScene||s?.crew?.pendingTermination||s?.crew?.pendingNightVote);
 const tourTarget=tourPaused||tutorialModalBusy&&!tourGuide?.insideDialog?undefined:tourGuide?.target;
 useEffect(()=>{
  if(tab!=='expedition'||!s?.run||s.run.firstTutorial||!s.field||s.pending||s.field.combat||s.field.choice||talk.length||cinematic||result||fieldRewardModal||captureReveal||nightView||wiringOpen||operation||emergencyTask||confirmRestart)return;
@@ -1066,7 +1068,7 @@ useEffect(()=>{
 useEffect(()=>{
  guideFocus.current?.classList.remove('echo-tour-focus');
  guideFocus.current=null;
- if(fieldTutorialActive||tourGuide?.insideDialog||!tourTarget||talk.length||awakening||result||nightView||memoryTarget||s?.pending||s?.pendingIncident||s?.headquarters?.pendingScene||confirmRestart||inspect)return;
+ if(fieldTutorialActive||captureTutorial||tourGuide?.insideDialog||!tourTarget||talk.length||awakening||result||nightView||memoryTarget||s?.pending||s?.pendingIncident||s?.headquarters?.pendingScene||confirmRestart||inspect)return;
  const element=document.querySelector<HTMLElement>(tutorialSelector(tourTarget));
  if(!element)return;
  element.classList.add('echo-tour-focus');
@@ -1077,11 +1079,11 @@ useEffect(()=>{
   element.classList.remove('echo-tour-focus');
   if(guideFocus.current===element)guideFocus.current=null;
  };
-},[fieldTutorialActive,tourGuide?.insideDialog,tourTarget,tab,talk.length,awakening,result,nightView,memoryTarget,s?.pending,s?.pendingIncident,s?.headquarters?.pendingScene,confirmRestart,inspect]);
+},[fieldTutorialActive,!!captureTutorial,tourGuide?.insideDialog,tourTarget,tab,talk.length,awakening,result,nightView,memoryTarget,s?.pending,s?.pendingIncident,s?.headquarters?.pendingScene,confirmRestart,inspect]);
 
 // The tutorial spotlight is drawn as four fixed panes surrounding the real clickable target.
 // This avoids z-index and overflow bugs from scaling nested in-game panels.
-const fieldSpotlight=fieldTutorialActive&&s?.field?.tutorialStep!=='complete'&&s?.field?.tutorialStep!=='supply-choice'&&!s?.field?.tutorialStep?.endsWith('-result');
+const fieldSpotlight=!!captureTutorial||fieldTutorialActive&&s?.field?.tutorialStep!=='complete'&&s?.field?.tutorialStep!=='supply-choice'&&!s?.field?.tutorialStep?.endsWith('-result');
 const tourSpotActive=!!(tourGuide&&!tourPaused&&!talk.length&&!awakening&&!result&&!confirmRestart&&!inspect&&!cinematic&&!aftermath&&!fieldRewardModal&&(
  tourGuide.insideDialog||!tutorialModalBusy&&(!s?.run||fieldSpotlight)
 ));
