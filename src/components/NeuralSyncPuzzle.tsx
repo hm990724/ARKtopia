@@ -1,5 +1,6 @@
 'use client';
 import {useRef,useState} from 'react';
+import SignalScope from './SignalScope';
 type Signal={gain:number;frequency:number;phase:number};
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
 export function signalTarget(seed:number,stage:number):Signal{
@@ -32,7 +33,7 @@ export default function NeuralSyncPuzzle({seed,stage,guided=false,onCancel,onFin
  return <section className="ark-task ark-neural-puzzle" aria-label={title} data-guided={guided}>
  <header><div><small>NEURAL INTERFACE / 0{stage+1}</small><h4>{title}</h4></div><strong className="ark-task-badge" data-ready={quality>=.65}>일치율 {Math.round(quality*100)}%</strong></header>
  {stage!==2?<><p>{stage===0?'강도 슬라이더를 끌어서 두 파형의 높이를 맞추세요.':'주파수와 위상을 움직여 두 파형의 간격과 위치를 맞추세요.'}</p>
- <div className="ark-neural-console"><div className="ark-neural-wave"><svg viewBox="0 0 320 110" role="img" aria-label="기준 신호와 입력 신호 비교">{[15,35,55,75,95].map(y=><line key={y} x1="10" x2="310" y1={y} y2={y} stroke="#34474c" strokeWidth=".7"/>)}{[10,60,110,160,210,260,310].map(x=><line key={x} x1={x} x2={x} y1="5" y2="105" stroke="#34474c" strokeWidth=".7"/>)}<polyline points={wave(target)} stroke="#b8a2d9" strokeWidth="2.2" strokeDasharray="5 3" fill="none"/><polyline points={wave(value)} stroke="#91e1c0" strokeWidth="2" fill="none"/></svg><div><span>┄ 기준 신호</span><span>━ 현재 입력</span></div></div>
+ <div className="ark-neural-console"><div className="ark-neural-wave"><SignalScope><svg viewBox="0 0 320 110" preserveAspectRatio="none" role="img" aria-label="기준 신호와 입력 신호 비교">{[15,35,55,75,95].map(y=><line key={y} x1="10" x2="310" y1={y} y2={y} stroke="#34474c" strokeWidth=".7"/>)}{[10,60,110,160,210,260,310].map(x=><line key={x} x1={x} x2={x} y1="5" y2="105" stroke="#34474c" strokeWidth=".7"/>)}<polyline points={wave(target)} stroke="#b8a2d9" strokeWidth="2.2" strokeDasharray="5 3" fill="none"/><polyline points={wave(value)} stroke="#91e1c0" strokeWidth="2" fill="none"/></svg></SignalScope><div><span>┄ 기준 신호</span><span>━ 현재 입력</span></div></div>
  <div className="ark-neural-sliders">{controls.map(([key,label,min,max,step])=><label key={key}><span>{label}<b>{value[key as keyof Signal]}{key==='phase'?'°':key==='frequency'?' Hz':'%'}</b></span><input aria-label={label} type="range" min={min} max={max} step={step} value={value[key as keyof Signal]} onChange={e=>setValue(old=>({...old,[key]:Number(e.target.value)}))}/></label>)}</div></div></>:<>
  <p>아래 신호 파편을 끌어서 위쪽 원본 기록과 같은 순서로 배열하세요. 터치 화면에서는 두 파편을 차례로 선택해 교환할 수 있습니다.</p>
  <small>원본 신호</small><div className="ark-neural-fragments reference">{expected.map((id,i)=><div key={i}><Segment id={id}/><span>{symbols[id]}</span></div>)}</div>

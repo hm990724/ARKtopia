@@ -31,8 +31,13 @@ function Crank({finish}:{finish:Finish}){
  return <>
  <p>레버를 연속해서 눌러 발전기를 충전하세요. 충전이 끝나면 전력을 연결할 수 있습니다.</p>
  <Meter name="충전" value={turns} max={target}/>
- <div className="ark-crank-cells" aria-hidden="true">{Array.from({length:8},(_,i)=><i key={i} data-charged={turns>i*2}/>)}</div>
- <button className={ui.control+' ark-crank-lever'} type="button" aria-label="발전 레버 당기기" disabled={turns===target} onClick={()=>setTurns(value=>Math.min(target,value+1))}>{turns===target?'충전 완료':`레버 연타 · ${turns} / ${target}`}</button>
+ <div className="ark-dynamo-control" data-complete={turns===target}>
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img className="ark-dynamo-art" data-turn={turns%2} src="/assets/gameplay/facility/emergency-dynamo.webp" alt="" decoding="async"/>
+  <div><div className="ark-crank-cells" aria-hidden="true">{Array.from({length:8},(_,i)=><i key={i} data-charged={turns>i*2}/>)}</div>
+   <button className={ui.control+' ark-crank-lever'} type="button" aria-label="발전 레버 당기기" disabled={turns===target} onClick={()=>setTurns(value=>Math.min(target,value+1))}>{turns===target?'충전 완료':`레버 연타 · ${turns} / ${target}`}</button>
+  </div>
+ </div>
  <button className={ui.control} type="button" data-action="primary" disabled={turns!==target} onClick={()=>finish(1)}>전력 연결 · 결과 확인</button>
  <small className={ui.muted}>AP 1 · 정신력 14 · 시설 전력 회복</small>
  </>;

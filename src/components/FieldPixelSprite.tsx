@@ -1,5 +1,7 @@
 'use client';
 import {useEffect,useRef} from 'react';
+const cache=new Map<string,Promise<HTMLCanvasElement|null>>();
+const MAX_CACHE=48;
 
 function drawSprite(ctx:CanvasRenderingContext2D,art:HTMLImageElement,resolution:number){
  const sample=document.createElement('canvas');
@@ -25,22 +27,44 @@ function drawSprite(ctx:CanvasRenderingContext2D,art:HTMLImageElement,resolution
  ctx.drawImage(sample,left,top,sourceWidth,sourceHeight,Math.floor((resolution-width)/2),resolution-height-2,width,height);
 }
 
+function getRaster(src:string,resolution:number){
+ const key=src+':'+resolution;
+ const existing=cache.get(key);
+ if(existing){cache.delete(key);cache.set(key,existing);return existing;}
+ const raster=new Promise<HTMLCanvasElement|null>(resolve=>{
+  const art=new Image();
+  art.onload=()=>{
+   const canvas=document.createElement('canvas');
+   canvas.width=canvas.height=resolution;
+   const target=canvas.getContext('2d');
+   if(!target){resolve(null);return;}
+   target.imageSmoothingEnabled=false;
+   drawSprite(target,art,resolution);resolve(canvas);
+  };
+  art.onerror=()=>resolve(null);
+  art.src=src;
+ });
+ cache.set(key,raster);
+ while(cache.size>MAX_CACHE)cache.delete(cache.keys().next().value!);
+ return raster;
+}
+
 export default function FieldPixelSprite({src,label,resolution=40}:{src:string;label?:string;resolution?:number}){
  const canvas=useRef<HTMLCanvasElement>(null);
  useEffect(()=>{
   const ctx=canvas.current?.getContext('2d');
   if(!ctx)return;
-  const art=new Image();
+  let active=true;
   ctx.clearRect(0,0,resolution,resolution);
-  art.onload=()=>drawSprite(ctx,art,resolution);
-  art.onerror=()=>{
+  void getRaster(src,resolution).then(raster=>{
+   if(!active)return;
+   if(raster){ctx.drawImage(raster,0,0);return;}
    const middle=Math.floor(resolution/2);
    ctx.fillStyle='#d9a383';
    ctx.fillRect(middle-6,middle,12,2);
    ctx.fillRect(middle-1,middle-5,2,12);
-  };
-  art.src=src;
-  return ()=>{art.onload=null;art.onerror=null;};
+  });
+  return ()=>{active=false;};
  },[src,resolution]);
  return <canvas className="ark-field-pixel-sprite" ref={canvas} width={resolution} height={resolution} role={label?'img':undefined} aria-label={label} aria-hidden={label?undefined:true}/>;
 }

@@ -19,6 +19,7 @@ const { animalSprite } = require('../src/lib/animal-art.ts');
 const { hiddenPhotoArt } = require('../src/lib/story-art.ts');
 const { photoRecords } = require('../src/lib/origin-zero.ts');
 const { fieldEvents } = require('../src/lib/field-events.ts');
+const { gameplayArt } = require('../src/lib/gameplay-art.ts');
 let issues = 0;
 let checked = 0;
 
@@ -43,7 +44,16 @@ function check(relative, label, required = true) {
 const crew = ['rabbit', 'fox', 'deer', 'wolf'];
 for(const art of new Set(fieldEvents.flatMap(event=>[event.art,...event.options.flatMap(option=>option.resultArt?[option.resultArt]:[])])))check(art.replace(/^\/assets\//,''),'field encounter art');
 check('field/objects/spore-colony.webp','map spore colony');
+check('field/ground-cinematic-v1.webp','cinematic field ground');
+check('gameplay/facility/operations-v2.webp','interactive facility floor');
+check('gameplay/facility/transport-capsule.webp','transport capsule');
+check('gameplay/facility/transport-dock.webp','transport dock');
+check('gameplay/facility/capture-cage.webp','capture cage');
+check('gameplay/facility/crew-shift-atlas.webp','facility crew atlas');
+for(const id of ['emergency-dynamo','patch-terminal','signal-scanner'])check('gameplay/facility/'+id+'.webp','facility instrument '+id);
 check('field/objects/supply-crate-open.webp','field crate opening frame');
+for(const id of ['garden','conservatory','rail','archive','vault','tunnels'])check(gameplayArt.region(id).slice(8),`runtime region ${id}`);
+for(const camera of ['CAM-01','CAM-02','CAM-04'])check(gameplayArt.camera(camera).slice(8),`runtime CCTV ${camera}`);
 for(const [index] of photoRecords.entries())check(hiddenPhotoArt(index+1).replace(/^\/assets\//,''),`hidden photo ${index+1}`);
 for(const file of ['sanctuary','gate','laboratory'])check(`backgrounds/${file}.webp`,`base background · ${file}`);
 for (const [id, file] of [

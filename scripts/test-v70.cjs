@@ -86,8 +86,9 @@ test('12 story/old-save compatibility: ORIGIN ZERO photos, staff, endings remain
  const origin=require(path.join(root,'src/lib/origin-zero.ts'));assert.equal(origin.photoRecords.length,12);
  const art=require(path.join(root,'src/lib/ending-art.ts'));assert.ok(fs.existsSync(path.join(root,'public/assets/endings')));
  assert.ok(Object.keys(art).length>0);
- const src=fs.readFileSync(path.join(root,'src/components/Game.tsx'),'utf8');
- assert.ok(src.includes("last-enclosure-ark-v10"));
+ const saves=require(path.join(root,'src/lib/game-save.ts'));
+ assert.equal(saves.SAVE_KEY,'last-enclosure-ark-v10');
+ assert.equal(saves.decodeSave(JSON.stringify(original)).day,restored.day);
 });
 test('13 blockers identify ongoing expedition, voice, staff vote and HQ order',()=>{
  const s=game();s.run={region:'garden'};assert.equal(g.getDayEndBlocker(s).code,'expedition');s.run=null;

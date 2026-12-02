@@ -30,6 +30,22 @@ for(const [width,height] of [[1920,960],[1280,720],[390,844]])test(`field decisi
  await expect(page.locator('.ark-world-viewport')).toBeInViewport({ratio:1});
  await page.screenshot({path:`test-results/stage-field-${width}.png`});
 });
+test('a first-time player can reopen a paused lesson and continue after looking at the lit map',async({page})=>{
+ let s=startRun(beginGame('medic','generator'),'garden',['flashlight','filter']);
+ s.tutorialStep=2;s.field.tutorialStep='flashlight-result';
+ await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
+ const spotlight=page.locator('.v61-tour-overlay.is-field-guide');
+ await expect(spotlight).toContainText('손전등 · 밝아진 길');
+ await spotlight.getByRole('button',{name:'튜토리얼 화면 강조 닫기'}).click();
+ await page.getByRole('button',{name:'도움말',exact:true}).click();
+ const help=page.getByRole('dialog',{name:'EVE 도움말'});
+ await expect(help).toContainText('손전등 · 밝아진 길');
+ await help.getByRole('button',{name:'실습 위치 보기'}).click();
+ await expect(help).toHaveCount(0);await expect(spotlight).toBeVisible();
+ await spotlight.getByRole('button',{name:'튜토리얼 화면 강조 닫기'}).click();
+ await page.getByRole('group',{name:'실습 이어가기'}).getByRole('button',{name:'확인했습니다 · 다음 실습'}).click();
+ await expect.poll(async()=>(await state(page)).field.tutorialStep).toBe('filter');
+});
 test('CCTV recovers locally with a battery and works without an EVE core requirement',async({page})=>{
  const s=base();s.facilities.cctv=true;s.power=20;s.eve=1;s.security.cctvOfflineUntilDay=s.day;s.electricCells=2;
  await seed(page,s);await page.getByRole('button',{name:'CCTV',exact:true}).click();

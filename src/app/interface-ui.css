@@ -86,6 +86,24 @@
 .ark-instrument-shade { position:fixed; inset:0; z-index:5000; display:grid; place-items:center; padding:16px; background:#070c16cf; backdrop-filter:blur(5px); outline:none; }
 .ark-instrument-shade>.ark-task { width:min(740px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:clamp(16px,2.5vw,26px); border:1px solid #526875; border-radius:12px; background:#1b252f; box-shadow:0 24px 80px #0009; }
 
+.ark-help-shade { z-index:9100; }
+.ark-help-panel { color:#e6edf0; }
+.ark-help-panel header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.ark-help-panel h2, .ark-help-panel h3 { margin:0; }
+.ark-help-panel header button { min-height:40px; padding:6px 14px; border:1px solid #697c88; border-radius:6px; background:#283744; }
+.ark-help-next { display:grid; justify-items:start; gap:9px; padding:16px; border:1px solid #8c7750; border-radius:8px; background:#302e28; }
+.ark-help-next span { color:#f7db97; font-size:.85rem; }
+.ark-help-next p { margin:0; line-height:1.6; }
+.ark-help-tips { margin-top:18px; }
+.ark-help-tips ul { margin:8px 0 0; padding-inline-start:22px; line-height:1.65; color:#c7d5dc; }
+.ark-help-tips li + li { margin-top:8px; }
+.ark-tour-resume { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; max-width:calc(100vw - 32px); padding:6px; border-radius:8px; }
+.ark-tour-resume button { min-height:40px; padding:6px 10px; border:1px solid #a38e62; border-radius:5px; }
+.ark-tour-resume button:last-child { background:#604e2f; color:#fff3cd; }
+:where(.v10-shell,#ark-field-workspace,.ark-help-panel,.ark-instrument-shade,.ark-field-dialog-shade) :is(button,input,select,[tabindex]):focus-visible {
+ outline:2px solid #f7db97; outline-offset:2px;
+}
+
 .ark-task.ark-night-wire-modal,.ark-neural-shade>.ark-task.ark-neural-puzzle,.ark-task.wiring-panel { width: min(720px,100%); padding: clamp(16px,2.5vw,26px); border: 1px solid #526875; border-radius: 12px; background: linear-gradient(150deg,#1c2932,#1a1d29 75%); gap: 16px; max-height: calc(100dvh - 32px); box-shadow: 0 24px 80px #0009; }
 .ark-task .ark-patch-board { gap: 12px; padding: 16px 12px; border: 1px solid #3e5260; border-radius: 8px; background: #101b25; }
 .ark-task .ark-wire-inputs button { min-height: 48px; padding: 10px 12px; border: 1px solid #485e6b; background: #202e38; font-size: 13px; gap: 8px; }

@@ -22,7 +22,10 @@ export default function NightCircuitPanel({state,onConnect,onSpare,onClose}:{sta
  const voltage=(wire:number)=>nightCircuitVoltage(state.day,wire);
  return <div className="ark-night-wire-shade" role="dialog" aria-modal="true" aria-label="야간 보조회로 배선 연결">
   <section className="ark-task ark-night-wire-modal">
-   <header className="ark-task-head"><div><small>NIGHT GRID / 야간 정비</small><h3>보조회로 배선 연결</h3></div><strong className="ark-task-badge">{circuit.order.length} / 4</strong></header>
+   <header className="ark-task-head"><div><small>NIGHT GRID / 야간 정비</small><h3>보조회로 배선 연결</h3></div>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className="ark-patch-terminal" data-energized={circuit.completed} src="/assets/gameplay/facility/patch-terminal.webp" alt="" decoding="async"/>
+    <strong className="ark-task-badge">{circuit.order.length} / 4</strong></header>
    <p>왼쪽 선을 선택하고 오른쪽에서 같은 색 소켓을 누르세요. 네 쌍을 연결하면 전원을 넣을 수 있습니다.</p>
    <div className="ark-wire-board ark-patch-board" data-guided={guided}>
     <div className="ark-wire-inputs">{wires.map(wire=>{const color=voltage(wire);return <button key={wire} type="button" aria-label={names[color-1]+' 선'} data-connected={circuit.order.includes(wire)} aria-pressed={selected===wire} disabled={locked||circuit.order.includes(wire)} onClick={()=>setSelected(selected===wire?null:wire)}><i style={{background:colors[color-1]}}/>{names[color-1]} 선</button>;})}</div>

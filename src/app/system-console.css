@@ -1,0 +1,87 @@
+:root {
+ --ark-ink:#edf3f3;
+ --ark-muted:#b4c5cb;
+ --ark-surface:#18232c;
+ --ark-inset:#101921;
+ --ark-line:#425967;
+ --ark-normal:#9ad9c4;
+ --ark-attention:#f4d497;
+ --ark-danger:#f6a6a7;
+ --ark-control-height:42px;
+ --ark-speed:.18s;
+}
+
+.ark-settings-shade { z-index:9100; }
+.ark-instrument-shade>.ark-settings-panel {
+ background:var(--ark-surface); color:var(--ark-ink);
+ border-radius:6px; box-shadow:0 18px 54px #0009;
+}
+.ark-settings-panel>header {
+ display:flex; align-items:center; justify-content:space-between; gap:12px;
+ padding-bottom:14px; border-bottom:1px solid var(--ark-line);
+}
+.ark-settings-panel>header span { font:12px monospace; color:var(--ark-normal); }
+.ark-settings-panel :is(h2,h3,p) { margin:0; }
+.ark-settings-panel h3 { display:flex; align-items:center; gap:8px; font-size:16px; }
+.ark-settings-layout { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:18px 0; }
+.ark-settings-layout>section { display:grid; align-content:start; gap:10px; min-width:0; }
+.ark-settings-panel p { color:var(--ark-muted); font-size:13px; line-height:1.6; }
+.ark-settings-panel label {
+ display:flex; align-items:center; justify-content:space-between; gap:8px;
+ min-height:36px; color:var(--ark-ink); font-size:14px;
+}
+.ark-settings-panel :is(button,select),.ark-intro-settings button {
+ display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--ark-control-height);
+ padding:7px 12px; color:var(--ark-ink); background:#233743; border:1px solid #526875; border-radius:4px;
+}
+.ark-settings-panel :is(button,select):hover:not(:disabled),.ark-intro-settings button:hover { border-color:var(--ark-normal); }
+.ark-settings-panel button:disabled { opacity:.45; }
+.ark-settings-panel :is(input[type=checkbox],input[type=range]) { accent-color:var(--ark-normal); }
+.ark-settings-panel input[type=checkbox] { width:22px; height:22px; }
+.ark-settings-panel .ark-volume-row { display:grid; grid-template-columns:5.4em minmax(0,1fr) 2em; }
+.ark-volume-row input { width:100%; min-width:0; }
+.ark-volume-value { text-align:right; font-variant-numeric:tabular-nums; }
+.ark-settings-save { display:grid; gap:10px; padding-top:16px; border-top:1px solid var(--ark-line); }
+.ark-settings-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.ark-save-preview { padding:12px; border-left:3px solid var(--ark-attention); background:var(--ark-inset); }
+.ark-save-preview p { margin:4px 0 8px; }
+.ark-save-preview button { margin-inline-end:6px; }
+.ark-settings-message { padding:8px 10px; border-left:2px solid var(--ark-normal); background:var(--ark-inset); }
+.ark-intro-settings { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:10px; }
+.ark-save-notice { position:fixed; z-index:70; right:12px; bottom:78px; max-width:min(420px,calc(100vw - 24px)); display:flex; align-items:center; gap:12px; padding:9px 12px; background:var(--ark-inset); border:1px solid var(--ark-attention); color:var(--ark-attention); }
+.ark-save-notice button { flex:none; }
+.ark-field-party { display:grid; gap:6px; padding:9px; border-block:1px solid var(--ark-line); color:var(--ark-muted); }
+.ark-field-party>div { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; }
+.ark-field-party b { color:var(--ark-normal); }
+.ark-field-party button { padding:6px; border:1px solid var(--ark-line); border-radius:3px; color:var(--ark-ink); }
+.v39-gear-chip img { width:21px; height:21px; object-fit:contain; image-rendering:pixelated; }
+.ark-mutant-intel { padding:12px; margin-bottom:16px; border-block:1px solid var(--ark-line); }
+.ark-mutant-intel summary { cursor:pointer; color:var(--ark-normal); font-weight:700; }
+.ark-mutant-intel ul { list-style:none; margin:10px 0 0; padding:0; display:grid; gap:6px; }
+.ark-mutant-intel li { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; color:var(--ark-muted); }
+.ark-mutant-intel li b { color:var(--ark-ink); }
+.ark-field-overview,.ark-field-journal { padding-block:8px; border-block-end:1px solid var(--ark-line); }
+.ark-field-overview { display:none; }
+.ark-field-overview summary,.ark-field-journal summary { cursor:pointer; color:var(--ark-normal); }
+.ark-field-overview .ark-route-mini-grid { margin-top:8px; max-width:190px; }
+.ark-field-journal p { color:var(--ark-muted); font-size:12px; line-height:1.5; }
+.ark-field-cover { display:flex; align-items:center; gap:8px; padding-block:7px; }
+.ark-field-cover button { flex:none; padding:6px 8px; border:1px solid var(--ark-line); border-radius:4px; color:var(--ark-ink); }
+.ark-field-cover>small { color:var(--ark-muted); line-height:1.4; }
+.ark-night-actions { position:sticky; bottom:0; z-index:3; padding:10px 6px 6px; margin-top:8px; background:var(--ark-inset); border-block-start:1px solid var(--ark-line); }
+@media(max-width:1000px) { .ark-field-overview { display:block; } }
+@media(max-width:640px) { .ark-settings-layout { grid-template-columns:1fr; gap:16px; } }
+
+/* These modes only affect decoration. Fog coverage, warning labels, action timing and animation callbacks remain intact. */
+html[data-ark-quality=low] :is(.ark-instrument-shade,.ark-field-dialog-shade,.v61-tour-dim) { backdrop-filter:none!important; }
+html[data-ark-quality=low] :is(.ark-field-motes,.ark-cctv-signal-noise,.ark-event-ambient),
+html[data-ark-quality=low] .ark-field-atmosphere::before { display:none; }
+html:is([data-ark-quality=auto],[data-ark-quality=low],[data-ark-quality=standard]) #ark-field-workspace :is(.v71-grass,.ark-world-ranger) { filter:none; }
+html[data-ark-quality=low] #ark-field-workspace .ark-field-ground-object img { filter:none; }
+html:is([data-ark-quality=auto],[data-ark-quality=standard]) .ark-field-motes i:nth-child(n+3) { visibility:hidden; }
+html:is([data-ark-quality=auto],[data-ark-quality=standard]) .ark-field-atmosphere::before { filter:none; }
+html[data-ark-shake=false] :is(.ark-battle-party,.ark-field-atmosphere,.ark-pursuit-edge) { animation-name:none!important; }
+html[data-ark-flashes=false] :is(.ark-cctv-wake,.ark-battle-hit-overlay,.ark-cctv-signal-noise) { opacity:0!important; }
+html[data-ark-flashes=false] .ark-battle-stage[data-enemy-hit=true] .ark-battle-foe { filter:none!important; }
+html[data-ark-flashes=false] .ark-transport[data-instability=high],
+html[data-ark-flashes=false] .ark-transport[data-instability=high]::after { animation:none!important; }

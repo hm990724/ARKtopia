@@ -1,16 +1,34 @@
 import type {RegionId,V10} from './game-v10';
 import {cap,log} from './sim';
-import {canWolfLastStand,sacrificeWolf,queueCrewTerminations} from './crew';
+import {activeFieldCrew,canWolfLastStand,CREW_PROFILES,sacrificeWolf,queueCrewTerminations} from './crew';
 import {advanceFieldThreat,farthestThreatCell,depositMutantSpores,fieldLineOfSight,fieldBeamContains,fieldWidth,adjacentField,mutantTier,mutantTierIndex,type Pace} from './tactical-field';
 import {mutantArchetype} from './mutant-roster';
 /** All current field encounters use the dedicated 20-variant MUTANT roster. */
 export type FieldEnemy='mutant';
-export type CombatAction='strike'|'guard'|'cover'|'heal'|'pulse'|'support'|'retreat'|'intro-continue'|'wolf-last-stand'|'cancel-last-stand';
-export type FieldCombat={enemy:FieldEnemy;mutantVariant?:number;hp:number;maxHp:number;round:number;intent:'lunge'|'charge'|'spray'|'sweep'|'burst'|'feint';stagger:boolean;log:string[];source?:'hazard'|'mobile';lastAction?:CombatAction;introPending?:boolean;lastStand?:boolean;seed?:number;tier?:number;obscured?:boolean;strikeChain?:number;moltTriggered?:boolean;}
+export type CombatAction='strike'|'guard'|'cover'|'heal'|'pulse'|'support'|'retreat'|'analyze'|'intro-continue'|'wolf-last-stand'|'cancel-last-stand';
+export type FieldCombat={enemy:FieldEnemy;mutantVariant?:number;hp:number;maxHp:number;round:number;intent:'lunge'|'charge'|'spray'|'sweep'|'burst'|'feint';stagger:boolean;log:string[];source?:'hazard'|'mobile';lastAction?:CombatAction;introPending?:boolean;lastStand?:boolean;seed?:number;tier?:number;obscured?:boolean;strikeChain?:number;moltTriggered?:boolean;analyzed?:boolean;creditedIntents?:FieldCombat['intent'][];}
 export const combatIntent:Record<FieldCombat['intent'],string>={lunge:'앞다리가 땅을 긁는다. 몸이 낮아진다.',charge:'흉부의 조직이 벌어지고 맥박이 드러난다.',spray:'등의 막이 부풀고 가느다란 입자가 흩어진다.',sweep:'옆구리에서 긴 조직이 바닥을 훑는다.',burst:'몸 전체가 불규칙하게 팽창한다. 바닥에 검은 액체가 고인다.',feint:'갑자기 움직임이 멈춘다. 머리가 한쪽으로 기울어진다.'};
 export function mutantClue(b:FieldCombat){if(b.obscured)return (b.seed??0)%2?'몸이 불규칙하게 떨린다. 여러 조직이 동시에 움직인다.':'고개를 낮춘 채 멈춰 있다. 다음 움직임은 판별되지 않는다.';return combatIntent[b.intent];}
-export function fieldEnemyClue(b:FieldCombat){
- return `${mutantArchetype(b.mutantVariant).fieldTell} ${mutantClue(b)}`;
+const intentLabel:Record<FieldCombat['intent'],string>={lunge:'돌진 · 방어',charge:'공격 준비 · 타격 기회',spray:'포자 분사 · 엄폐',sweep:'휩쓸기 · 방어',burst:'포자 폭발 · 엄폐',feint:'공격 유도 · 제압봉 반격 주의'};
+export function combatResearch(s:V10,variant:number|undefined){
+ return s.archive?.mutantIntel?.[variant??1]??0;
+}
+export function fieldEnemyClue(b:FieldCombat,s?:V10){
+ const tell=mutantArchetype(b.mutantVariant).fieldTell;
+ const verified=b.analyzed||!!s&&combatResearch(s,b.mutantVariant)>=2;
+ if(verified&&!b.obscured||b.analyzed)return `판독 · ${intentLabel[b.intent]}. ${tell}`;
+ return `${tell} ${mutantClue(b)}`;
+}
+function saveMutantIntent(s:V10,b:FieldCombat){
+ if(b.creditedIntents?.includes(b.intent))return;
+ const variant=b.mutantVariant??1;
+ const rank=combatResearch(s,variant);
+ (b.creditedIntents??=[]).push(b.intent);
+ if(rank>=3)return;
+ (s.archive.mutantIntel??={})[variant]=rank+1;
+}
+export function combatAnalysisCost(s:V10){
+ return activeFieldCrew(s).some(member=>member.id==='deer')?0:4;
 }
 export function mutantIntentFor(seed:number,tier:number,last?:CombatAction,previous?:FieldCombat['intent']):FieldCombat['intent']{
  const pool:FieldCombat['intent'][]=tier===0?['lunge','charge','spray']:tier===1?['lunge','charge','spray','sweep']:tier===2?['lunge','charge','spray','sweep','feint']:['lunge','charge','spray','sweep','burst','feint'];
@@ -63,6 +81,7 @@ export function tickRoamingThreat(s:V10,pace?:Pace):boolean{
  if(f.threat&&(f.threat.kind??'mutant')==='mutant'&&mutantSecured(s)){f.threat=null;return false;}
  const profile=mutantTier(run.region),index=mutantTierIndex(run.region),autonomous=pace===undefined;
  if(!f.threat){
+  if((f.mutantSpawns??0)>=profile.maxSpawns)return false;
   const firstSpawn=(f.mutantSpawns??0)===0;
   const lingerReady=autonomous&&firstSpawn&&(f.autonomousTicks??0)>=Math.max(4,9-index);
   const routeReady=f.steps>=Math.max(profile.minSteps,f.mutantNextStep??0)&&(f.pressure??0)>=profile.threshold;
@@ -74,11 +93,9 @@ export function tickRoamingThreat(s:V10,pace?:Pace):boolean{
   depositMutantSpores(f,at);
   const cue=autonomous?'외곽 순찰 신호 감지 · 아직 이동 경로를 파악할 수 없습니다.':`${archetype.name} · MUTANT-${String(variant).padStart(2,'0')} 출현 · 청음으로 반응을 읽으세요.`;f.lastEvent=s.lastOutcome=cue;return false;
  }
- if(!autonomous){const lightOn=run.region!=='rail'&&!f.lightOff&&(f.lightSteps??0)>0;if(advanceFieldThreat(f,f.noise,upgradeLevel(s,'relay'),lightOn,pace)&&beginRoamingCombat(s))return true;return false;}
-
  const threat=f.threat,tick=f.autonomousTicks??0,interval=index>=4?1:2,relay=upgradeLevel(s,'relay');
  threat.ticks??=0;
- if(tick%interval!==0)return false;
+ if(autonomous&&tick%interval!==0)return false;
  const width=fieldWidth(f),dx=threat.position%width-f.position%width,dy=Math.floor(threat.position/width)-Math.floor(f.position/width),distance=Math.abs(dx)+Math.abs(dy);
  const lightOn=run.region!=='rail'&&!f.lightOff&&(f.lightSteps??0)>0;
  const archetype=mutantArchetype(threat.mutantVariant),ability=archetype.ability;
@@ -86,20 +103,45 @@ export function tickRoamingThreat(s:V10,pace?:Pace):boolean{
  const inBeam=lightOn&&fieldBeamContains(f,threat.position,lightRange);
  const audible=f.noise>=noiseThreshold&&distance<=Math.max(1,Math.floor(f.noise/18)-Math.floor(relay/2));
  const visible=!f.concealed&&fieldLineOfSight(f,threat.position,visionRange);
- const sensed=ability==='sound-hunt'?audible||inBeam||visible:inBeam||audible||visible;
+ const sensed=audible||visible||inBeam;
+ if(threat.stage==='retreat'){
+  const home=threat.origin??threat.position;
+  if(advanceFieldThreat(f,0,relay,false,undefined,home,'retreat')){
+   threat.stage='patrol';threat.lastSeen=undefined;threat.alert=Math.max(0,threat.alert-25);
+  }
+  return false;
+ }
+ if(threat.stage==='ambush'&&(f.concealed||distance>4||pace==='quiet'&&!sensed)){
+  threat.stage='retreat';threat.mode='search';threat.warningTicks=0;
+  f.lastEvent=s.lastOutcome='발소리가 물러납니다. 같은 길로 돌아가면 다시 노출될 수 있습니다.';
+  return false;
+ }
+ if((ability==='route-lock'||ability==='false-signal')&&!f.concealed&&distance>=2&&distance<=4&&
+    (sensed||!autonomous&&pace!=='quiet')&&threat.stage!=='ambush'&&threat.stage!=='chase'&&
+    [threat.position-width,threat.position+1,threat.position+width,threat.position-1].some(cell=>
+     adjacentField(threat.position,cell,width,f.tiles.length)&&f.tiles[cell]==='wall')){
+  threat.stage='ambush';threat.mode='search';threat.warningTicks=0;threat.lastSeen=f.position;
+  f.lastEvent=s.lastOutcome='모퉁이 너머 발소리가 갑자기 멎었습니다. 불을 끄고 엄폐하거나 다른 길을 찾으세요.';
+  return false;
+ }
+ if(!autonomous)return advanceFieldThreat(f,f.noise,relay,lightOn,pace)&&beginRoamingCombat(s);
+
  let target:number,stage:'patrol'|'investigate'|'chase'|'search';
  if(f.concealed&&f.noise<35){
   target=threat.lastSeen??threat.origin??threat.position;stage='search';
   const lastDistance=Math.abs(target%width-threat.position%width)+Math.abs(Math.floor(target/width)-Math.floor(threat.position/width));
+  if(lastDistance<=1&&threat.ticks>=4&&threat.lastSeen!==undefined){threat.stage='retreat';threat.mode='search';threat.warningTicks=0;return false;}
   if(lastDistance<=1&&threat.ticks>=4){const away=patrolTarget(f,threat.position);if(away===null)return false;target=away;stage='patrol';}
   else if(lastDistance<=1&&tick%(interval*3)!==0){threat.stage='search';threat.mode='search';threat.warningTicks=0;threat.ticks++;return false;}
   }else if(sensed||distance<=Math.max(1,(ability==='apex'?3:2)-Math.floor(relay/4))){
   target=f.position;stage=distance<=2?'chase':'investigate';threat.lastSeen=f.position;
+ }else if(threat.lastSeen!==undefined&&threat.ticks%3!==0&&ability!=='armor'&&ability!=='regenerate'){
+  target=threat.lastSeen;stage='investigate';
  }else{
   const next=patrolTarget(f,threat.position);if(next===null)return false;
   target=next;stage='patrol';
  }
- const reached=advanceFieldThreat(f,f.noise,upgradeLevel(s,'relay'),lightOn,undefined,target,stage);
+ const reached=advanceFieldThreat(f,f.noise,relay,lightOn,undefined,target,stage);
  if(target===f.position&&!f.concealed&&reached&&beginRoamingCombat(s))return true;
  return false;
 }
@@ -122,8 +164,14 @@ export function combatBlock(s:V10,action:CombatAction):string|null{
  const pulseCost=combatPulseCost(b.mutantVariant);
  if(action==='pulse'&&(s.run.evePulseUsed||s.power<pulseCost))return s.run.evePulseUsed?'EVE 지원은 출동당 한 번입니다.':`전력 ${pulseCost} 필요 · EVE 신호 교란 중`;
  if(action==='heal'&&(!s.run.gear.includes('medkit')||s.run.medkitUsed||s.run.integrity>=100))return !s.run.gear.includes('medkit')?'응급 처치 키트를 가져오지 않았습니다.':s.run.medkitUsed?'출동 응급 키트를 이미 사용했습니다.':'방호가 충분합니다.';
- const crewIds=s.run?.companions??[s.run?.companion];const m=s.crew?.members.find(m=>crewIds.includes(m.id)&&m.mind>5);
+ const m=activeFieldCrew(s).find(member=>member.mind>5);
  if(action==='support'&&(!m||s.run.supportUsed))return !m?'동행 직원이 없거나 정신력이 부족합니다.':'동행 지원은 출동당 한 번입니다.';
+ if(action==='analyze'){
+  const cost=combatAnalysisCost(s);
+  if(b.analyzed)return '이번 교전의 판독을 완료했습니다.';
+  if(cost&&!s.run.gear.includes('scanner'))return 'EVE 스캐너 또는 기록관이 필요합니다.';
+  if(s.eve<=cost||s.stamina<4)return '판독에 필요한 현장 ST 또는 EVE 코어가 부족합니다.';
+ }
  return null;
 }
 /** Each action settles once. No timers or random rerolls; reloading preserves intent. */
@@ -140,6 +188,14 @@ export function resolveCombat(s:V10,action:CombatAction):V10{
  if(action==='intro-continue'){b.introPending=false;return n;}
  if(action==='cancel-last-stand'){b.lastStand=false;b.log=['엄호 제안을 거절했습니다. 경비관과 함께 다른 대응을 선택하세요.'];return n;}
  if(action==='wolf-last-stand'){b.lastStand=true;b.log=['보안관: 관리자님, 먼저 가십시오! 이번에는 제가 반드시 문을 지키겠습니다.','EVE: 엄호를 수락하면 경비관은 돌아오지 않습니다.'];return n;}
+ if(action==='analyze'){
+  const cost=combatAnalysisCost(s);
+  n.eve-=cost;n.stamina-=3;b.analyzed=true;
+  saveMutantIntent(n,b);
+  f.lastEvent=n.lastOutcome=`다음 행동을 판독했습니다. ${intentLabel[b.intent]} · ST -3${cost?' · EVE 코어 -'+cost:''}`;
+  b.log=[n.lastOutcome,...b.log].slice(0,4);
+  return n;
+ }
  if(action==='retreat'){
   const chance=escapeChance(s);b.seed=(Math.imul(b.seed??(n.day*97+f.position),1664525)+1013904223)>>>0;
   if(b.seed%100<chance){const mobile=b.source==='mobile'&&f.threat;f.combat=null;f.pressure=Math.min(100,(f.pressure??0)+7);n.stamina=Math.max(1,n.stamina-2);if(mobile)relocateThreat(f);resumeCapture(n);f.lastEvent=n.lastOutcome='도주 성공 · ST -2 · 추적 수치 +7 · 전리품 없음.';return n;}
@@ -152,7 +208,8 @@ export function resolveCombat(s:V10,action:CombatAction):V10{
  if(action==='heal'){run.integrity=cap(run.integrity+24);run.medkitUsed=true;shield=8;message='응급 키트로 방호 장비를 봉합했습니다. 방호 +24';}
  if(action==='pulse'){const pulseCost=combatPulseCost(b.mutantVariant);hit=ability==='eve-jam'?6:10;shield=20;run.evePulseUsed=true;n.power-=pulseCost;message=`EVE 전자 펄스 · 전력 -${pulseCost} · 공격 차단${ability==='eve-jam'?' · MUTANT가 신호를 교란':''}`;}
  if(action==='support'){
-  const ids=run.companions??[run.companion];const team=n.crew!.members.filter(m=>ids.includes(m.id)&&m.mind>5);team.forEach(m=>m.mind=cap(m.mind-(m.bond>=100?0:m.bond>=70?1:3)));run.supportUsed=true;shield=8;hit=8;
+  const team=activeFieldCrew(n).filter(member=>member.mind>5);
+  team.forEach(m=>m.mind=cap(m.mind-(m.bond>=100?0:m.bond>=70?1:3)));run.supportUsed=true;shield=8;hit=8;
   if(team.some(m=>m.id==='wolf')){hit=14;message='보안관이 전면을 막고 핵을 제압합니다.';}
   if(team.some(m=>m.id==='rabbit')){n.mind=cap(n.mind+8);message+=' 의무관이 안정제를 투여합니다. 정신 +8';}
   if(team.some(m=>m.id==='fox')){n.scrap+=3;run.earned??={scrap:0,knowledge:0,clues:0};run.earned.scrap+=3;message+=' 보급관이 자재를 회수합니다. 고철 +3';}
@@ -170,8 +227,21 @@ export function resolveCombat(s:V10,action:CombatAction):V10{
   const scale=mutantTier(run.region).damageScale*archetype.damageScale*soundBonus*impactBonus*apexBonus;
   const attack=Math.round(profile.damage*scale)+(action==='retreat'?6:0);
   const effectiveShield=action==='pulse'?shield+10:action==='guard'&&(b.intent==='spray'||b.intent==='burst')?Math.floor(shield*.45):action==='cover'&&(b.intent==='lunge'||b.intent==='sweep')?Math.floor(shield*.55):shield;
-  const damage=Math.max(0,attack-effectiveShield-3*Math.max(0,Math.min(5,run.suitLevel??0))-((run.companions??[run.companion]).includes('wolf')?2:0));
+  const team=activeFieldCrew(n);
+  const damage=Math.max(0,attack-effectiveShield-3*Math.max(0,Math.min(5,run.suitLevel??0))-(team.some(member=>member.id==='wolf')?2:0));
   run.integrity=cap(run.integrity-damage);if(damage>0)n.mind=cap(n.mind-Math.ceil(damage/4)-(ability==='mind'?3:0));
+  if(damage>=16&&team.length){
+   const front=team.find(member=>member.id==='wolf')??team[0];
+   const injury=Math.min(front.hp,Math.ceil(damage/3));
+   front.hp=cap(front.hp-injury);
+   message+=` · ${CREW_PROFILES[front.id].post} 부상 HP -${injury}`;
+  }
+  if((action==='guard'&&(b.intent==='lunge'||b.intent==='sweep'))||
+     (action==='cover'&&(b.intent==='spray'||b.intent==='burst'))){
+   const rank=combatResearch(n,b.mutantVariant);
+   saveMutantIntent(n,b);
+   if(combatResearch(n,b.mutantVariant)>rank)message+=' · 다음 교전에 쓸 대응 기록 확보';
+  }
   const protection=(run.gear.includes('filter')?6+2*upgradeLevel(n,'filterseal'):0)+(action==='cover'?12:action==='pulse'?18:action==='guard'?3:0);
   const infectionScale=ability==='infect'||ability==='spawn'?1.45:1;
   const infection=Math.max(0,Math.round(profile.infection*scale*infectionScale)-protection);n.infection=cap(n.infection+infection);

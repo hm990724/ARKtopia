@@ -44,10 +44,10 @@ function markCare(a:AnimalState,kind:CareAction,day:number){if(kind==='feed')a.f
 export function careMastery(a:AnimalState,kind:CareAction):number{return a.careMastery?.[kind]??0;}
 export function canQuickCare(a:AnimalState,kind:CareAction):boolean{return careMastery(a,kind)>=2;}
 export type CareResult={next:State;correct:boolean;message:string;delta:{bond:number;stress:number;hp:number;records:number};mastery:number};
-export function resolveCareChoice(s:State,id:AnimalId,kind:CareAction,chosen:number):CareResult|null{
+export function resolveCareChoice(s:State,id:AnimalId,kind:CareAction,chosen:number,spendAP=true):CareResult|null{
  const animal=s.animals.find(x=>x.id===id&&x.alive);if(!animal||careDailyBlock(animal,kind,s.day)||!Number.isInteger(chosen)||chosen<0||chosen>3)return null;
  const scenario=getCareScenario(animal,kind,s.day);
- const next=dailyWork(s,kind,id);if(next===s)return null;
+ const next=dailyWork(s,kind,id,spendAP);if(next===s)return null;
  const a=next.animals.find(x=>x.id===id&&x.alive)!;
  const correct=chosen===scenario.correct;
  if(correct){markCare(a,kind,s.day);a.bond=cap(a.bond+3);a.stress=cap(a.stress-3);a.careMastery={...(a.careMastery||{}),[kind]:Math.min(3,careMastery(animal,kind)+1)};}

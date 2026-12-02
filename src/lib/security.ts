@@ -36,6 +36,7 @@ export function restoreCctvPower(s:V10):V10{
  const n=structuredClone(s);
  n.power-=3;
  n.security.cctvOfflineUntilDay=undefined;
+ if(n.facilityOps?.disabledCircuits)n.facilityOps.disabledCircuits=n.facilityOps.disabledCircuits.filter(id=>id!=='cctv');
  if(n.facilityPowerState?.day===n.day-1){
   n.facilityPowerState.powered=[...new Set([...n.facilityPowerState.powered,'cctv' as const])];
   n.facilityPowerState.shed=n.facilityPowerState.shed.filter(id=>id!=='cctv');

@@ -105,7 +105,7 @@ export function nightlyAnimalCondition(a:AnimalState,fed:boolean,facility:number
  if((a.sickness??0)>=50){a.hp=cap(a.hp-Math.round(((a.sickness??0)>=80?10:4)*p.fragility));a.stress=cap(a.stress+3);}
  if(a.stress>=90){a.hp=cap(a.hp-3);}
 }
-export function dailyWork(s:State,type:'feed'|'heal'|'comfort'|'observe',id:AnimalId):State {const n=copy(s);const a=n.animals.find(a=>a.id===id&&a.alive);if(!a||!spend(n,1))return s;const name=a.name;if(type==='feed'){if(n.food<1)return s;n.food--;a.hunger=cap((a.hunger??22)-34);a.hp=cap(a.hp+10);a.stress=cap(a.stress-8);a.bond=cap(a.bond+8);log(n,'급식 완료',`${name}가 경계하다가 조금씩 먹이를 받아먹었다.`,'good')}
+export function dailyWork(s:State,type:'feed'|'heal'|'comfort'|'observe',id:AnimalId,spendAP=true):State {const n=copy(s);const a=n.animals.find(a=>a.id===id&&a.alive);if(!a||s.phase!=='day'||(spendAP&&!spend(n,1)))return s;const name=a.name;if(type==='feed'){if(n.food<1)return s;n.food--;a.hunger=cap((a.hunger??22)-34);a.hp=cap(a.hp+10);a.stress=cap(a.stress-8);a.bond=cap(a.bond+8);log(n,'급식 완료',`${name}가 경계하다가 조금씩 먹이를 받아먹었다.`,'good')}
 if(type==='heal'){if(n.medicine<1)return s;n.medicine--;a.hp=cap(a.hp+(n.origin==='medic'?32:22));a.contamination=cap(a.contamination-18);a.sickness=cap((a.sickness??0)-24);log(n,'치료 기록',`${name}의 상처를 치료했다. 소독 장비의 작은 불빛이 꺼졌다.`,'good')}
 if(type==='comfort'){a.stress=cap(a.stress-20);a.bond=cap(a.bond+12);n.mind=cap(n.mind+3);log(n,'교감 기록',`${name}가 손길을 피하지 않았다. 잠시 조용한 시간이 흘렀다.`,'good')}
 if(type==='observe'){a.records++;a.memory=cap(a.memory+4);n.knowledge+=a.records<=3?2:0;const line=a.records===1?'처음에는 단순한 반사 행동처럼 보였다.':a.records<3?'동일한 행동이 반복된다. 습관이라기에는 너무 규칙적이다.':'익숙하지 않은 도구를 마치 사용해본 것처럼 다룬다.';log(n,'행동 관찰',`${name}: ${line}`,'mystery')}

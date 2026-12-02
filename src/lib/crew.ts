@@ -83,7 +83,7 @@ export function crewDialog(s:V10,id:CrewId):{speaker:CrewId|'EVE'|'관리자';te
 }
 export function crewSupport(s:V10,id:CrewId):V10{
  const member=s.crew?.members.find(m=>m.id===id);
- if(!member||s.phase!=='day'||s.run||s.crew?.supportDay===s.day||s.crew?.sortieWorked?.includes(id)||member.mind<=0||s.crew?.pendingTermination)return s;
+ if(!member||s.phase!=='day'||s.run||s.crew?.supportDay===s.day||s.crew?.sortieWorked?.includes(id)||member.hp<=0||member.mind<=0||s.crew?.pendingTermination)return s;
  const n=copy(s) as V10;const crew=ensureCrew(n);const m=crew.members.find(x=>x.id===id)!;
  crew.supportDay=n.day;crew.supportWorked=[...new Set([...crew.supportWorked,id])];const full=m.bond>=100;m.mind=cap(m.mind-(full?0:m.bond>=70?2:5));queueCrewTerminations(n);
  if(id==='rabbit'){n.mind=cap(n.mind+(full?30:18));crew.healingDay=n.day;}
@@ -247,9 +247,15 @@ export function terminateCrew(s:V10,id:CrewId):V10{
  return finalizeCrewLoss(s,id,'collapse');
 }
 /** A separate field sacrifice, not a fabricated zero-SANITY collapse. */
+export function activeFieldCrew(s:V10):CrewMember[]{
+ const run=s.run;
+ if(!run)return [];
+ const ids=run.companions??[run.companion];
+ return (s.crew?.members??[]).filter(member=>ids.includes(member.id)&&member.hp>0&&member.mind>0);
+}
 export function canWolfLastStand(s:V10):boolean{
  const c=s.crew,b=s.field?.combat,run=s.run;
- return !!(c&&!c.pendingTermination&&!c.retired.includes('wolf')&&run&&b?.source==='mobile'&&b.enemy==='mutant'&&b.round>=2&&run.integrity<=35&&(run.companions??[run.companion]).includes('wolf')&&c.members.some(m=>m.id==='wolf'&&m.mind>0));
+ return !!(c&&!c.pendingTermination&&!c.retired.includes('wolf')&&run&&b?.source==='mobile'&&b.enemy==='mutant'&&b.round>=2&&run.integrity<=35&&activeFieldCrew(s).some(m=>m.id==='wolf'));
 }
 export function sacrificeWolf(s:V10):V10{
  if(!canWolfLastStand(s)||!s.field?.combat?.lastStand)return s;

@@ -1,12 +1,13 @@
 'use client';
-import {useEffect,useRef,useState,type CSSProperties} from 'react';
+import {useEffect,useState,type CSSProperties} from 'react';
 import {AudioLines,ChevronRight,DoorClosed,DoorOpen,LockKeyhole,Radio,ScanEye,ShieldAlert,Volume2,VolumeX} from 'lucide-react';
 import {gameplayArt} from '@/lib/gameplay-art';
+import {playGameTone} from '@/lib/game-audio';
 import type {CameraId} from '@/lib/security';
 import type {VoiceEvent,VoiceProbe,VoiceRecord,VoiceVerdict,VoiceReading} from '@/lib/voice-breach';
 import {voiceProbeNames,voiceSignal,voiceKnockPattern,voiceReception,voiceSite} from '@/lib/voice-breach';
 
-type Props={event:VoiceEvent;history:VoiceRecord[];onProbe:(kind:VoiceProbe,reading?:VoiceReading,alignment?:number)=>void;onVerdict:(verdict:VoiceVerdict)=>void};
+type Props={event:VoiceEvent;history:VoiceRecord[];onProbe:(kind:VoiceProbe,reading?:VoiceReading,alignment?:number)=>void;onVerdict:(verdict:VoiceVerdict)=>void;soundEnabled:boolean;onToggleSound:()=>void};
 const probes:{id:VoiceProbe;subtitle:string;symbol:string}[]=[
  {id:'eve',subtitle:'음성 파형·인증 주파수 대조',symbol:'01'},
  {id:'enclosure',subtitle:'우리 안의 개체 위치·생체 신호',symbol:'02'},
@@ -14,8 +15,8 @@ const probes:{id:VoiceProbe;subtitle:string;symbol:string}[]=[
  {id:'thermal',subtitle:'독립 열감지 표본과 잔류 체온',symbol:'04'},
  {id:'radio',subtitle:'외곽 중계기 수신 시각·반복 패턴',symbol:'05'}
 ];
-export default function VoiceBreachPanel({event,history,onProbe,onVerdict}:Props){
- const [muted,setMuted]=useState(true);
+export default function VoiceBreachPanel({event,history,onProbe,onVerdict,soundEnabled,onToggleSound}:Props){
+ const muted=!soundEnabled;
  const [confirmation,setConfirmation]=useState<VoiceVerdict|null>(null);
  const [active,setActive]=useState<VoiceProbe|null>(null);
  const [frequency,setFrequency]=useState(88);
@@ -24,14 +25,20 @@ export default function VoiceBreachPanel({event,history,onProbe,onVerdict}:Props
  const cameraName=(id:CameraId)=>id==='CAM-01'?'정문':id==='CAM-04'?'연구동':`격리실 ${Number(id.slice(4))-(Number(id.slice(4))>4?2:1)}`;
  const changeFrequency=(v:number)=>setFrequency(Math.round(Math.min(108,Math.max(88,v))*10)/10);
  const tuned=active?voiceReception(event,active,frequency):0;
- const context=useRef<AudioContext|null>(null);
+
  useEffect(()=>{setConfirmation(null);setActive(null);setFrequency(88);setCamera(event.camera)},[event.id]);
- function knock(){if(muted)return;try{const ctx=context.current??new AudioContext();context.current=ctx;voiceKnockPattern(event).reduce<number[]>((times,delay)=>[...times,(times.at(-1)??-delay)+delay],[]).forEach((offset,index)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.value=68+index*7;gain.gain.setValueAtTime(0,ctx.currentTime+offset);gain.gain.linearRampToValueAtTime(.09,ctx.currentTime+offset+.014);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+offset+.105);osc.connect(gain);gain.connect(ctx.destination);osc.start(ctx.currentTime+offset);osc.stop(ctx.currentTime+offset+.12);});}catch{}}
- useEffect(()=>()=>{void context.current?.close();context.current=null},[]);
+ function knock(){
+  if(muted)return;
+  let offset=0;
+  voiceKnockPattern(event).forEach((delay,index)=>{
+   if(index>0)offset+=delay;
+   playGameTone(68+index*7,.105,'warning',{delay:offset,gain:.09});
+  });
+ }
  const done=event.checks.length;
  return <div className="v56-voice-backdrop" role="dialog" aria-modal="true" aria-label="미확인 음성 · 야간 CCTV 출입 판정">
   <div className="v56-voice-shell">
-   <header className="v56-voice-head"><div><span className="v56-micro"><Radio size={14}/> ARK // NIGHT SURVEILLANCE · UNVERIFIED SIGNAL</span><h2>똑. 똑. 똑.</h2><p>{site==='enclosure'?'격리실에서 익숙한 울음소리와 낮은 목소리가 겹쳐 들린다.':site==='research'?'연구동의 통신 단말에서 익숙한 음성이 반복된다.':'정문에서 익숙한 목소리가 들려온다. 그러나 역광 속 형체의 정체는 알 수 없다.'}</p></div><button className="v56-sound" onClick={()=>setMuted(v=>!v)} aria-label={muted?'소리 활성화':'소리 끄기'}>{muted?<VolumeX size={17}/>:<Volume2 size={17}/>} {muted?'소리 꺼짐':'소리 켜짐'}</button></header>
+   <header className="v56-voice-head"><div><span className="v56-micro"><Radio size={14}/> ARK // NIGHT SURVEILLANCE · UNVERIFIED SIGNAL</span><h2>똑. 똑. 똑.</h2><p>{site==='enclosure'?'격리실에서 익숙한 울음소리와 낮은 목소리가 겹쳐 들린다.':site==='research'?'연구동의 통신 단말에서 익숙한 음성이 반복된다.':'정문에서 익숙한 목소리가 들려온다. 그러나 역광 속 형체의 정체는 알 수 없다.'}</p></div><button className="v56-sound" onClick={onToggleSound} aria-label={muted?'소리 활성화':'소리 끄기'}>{muted?<VolumeX size={17}/>:<Volume2 size={17}/>} {muted?'소리 꺼짐':'소리 켜짐'}</button></header>
    <div className="v56-voice-layout">
     <section className="v56-voice-monitor" aria-label="외곽 CCTV 신호"><div className="ark-cctv-channels" aria-label="감시 카메라 채널">{cameras.map(id=><button key={id} type="button" aria-pressed={camera===id} data-alert={id===event.camera} onClick={()=>setCamera(id)}><small>{id}</small><b>{cameraName(id)}</b></button>)}</div><div key={camera} className="v56-voice-screen ark-voice-camera" data-camera={camera} data-contact={camera===event.camera} style={{backgroundImage:`linear-gradient(0deg,#090e1788,#121b2a33),url('${gameplayArt.camera(camera)}')`}}><div className="v56-monitor-top"><span>● REC · {camera}</span><span>DAY {String(event.day).padStart(3,'0')} / 02:41</span></div>{camera===event.camera&&<svg className="ark-cctv-shadow" data-site={site} viewBox="0 0 100 180" aria-label="신원을 알 수 없는 어두운 실루엣"><defs><filter id="voice-shadow-blur"><feGaussianBlur stdDeviation="1.3"/></filter></defs><ellipse cx="50" cy="171" rx="41" ry="5" fill="#05050a" opacity=".8"/><g fill="#07070b" stroke="#15101b" strokeWidth="1" filter="url(#voice-shadow-blur)"><path d="M36 48Q26 56 23 84L15 121 25 125 36 93 34 133 29 170 44 171 51 133 57 171 72 171 65 125 66 93 77 125 86 120 76 79Q72 55 63 49L58 43H43Z"/><path d="M35 35Q32 10 50 8 69 9 66 34L60 47 42 48Z"/></g></svg>}<div className="ark-door-reticle"><i/><i/><i/><i/><span>{camera===event.camera?'MOTION DETECTED · ID UNKNOWN':'NO MOTION · MONITORING'}</span></div><div className="v56-monitor-bottom"><span>{cameraName(camera)} / LIVE</span><span>{camera===event.camera?'신원 미확인':'이상 반응 없음'}</span></div></div><div className="v56-voice-wave"><AudioLines size={18}/><div className="v56-wave-bars" aria-hidden="true">{Array.from({length:30},(_,i)=><i key={i} style={{height:`${12+Math.abs(Math.sin(i*1.29))*72}%`,animationDelay:`-${i*.073}s`}}/>)}</div><b>AUTH / UNKNOWN</b><button type="button" onClick={knock} disabled={muted}>노크 재생</button></div><div className="v56-voice-transcript"><span>외부 통신 · 실시간 음성</span><p>“{event.line}”</p><small>실루엣만으로는 신원을 확인할 수 없습니다. 다른 채널의 독립 센서 기록과 대조하십시오.</small></div></section>
     <section className="v56-voice-analysis"><div className="v56-analysis-head"><div><span className="v56-micro">EVE / IDENTITY PROTOCOL</span><h3>신원 확인 · 조사 기록</h3></div><div className="v56-charges"><b>{event.remaining}</b><small>/ 3회 남음</small></div></div><p className="v56-analysis-intro">카메라 전환은 자유롭습니다. 다섯 센서 중 세 곳의 기록을 수신할 수 있습니다. 직접 센서의 기록을 우선하고 중계 기록은 참고용으로 판단하세요.</p>

@@ -18,7 +18,7 @@ const criticalMemoryLine:Record<CrewId,string>={rabbit:RABBIT_CRITICAL_MEMORY_LI
 /** A paid daily conversation restores trust and a little morale; replay has no second reward. */
 export function shareCrewMemory(s:V10,id:CrewId,roll=Math.random):{state:V10;lines:Line[]}{
  const old=s.crew?.members.find(m=>m.id===id);
- if(!old||old.mind<=0||s.phase!=='day'||s.run||s.pendingIncident||s.crew?.pendingTermination)return {state:s,lines:[]};
+ if(!old||old.hp<=0||old.mind<=0||s.phase!=='day'||s.run||s.pendingIncident||s.crew?.pendingTermination)return {state:s,lines:[]};
  if(old.lastSpokenDay===s.day)return {state:s,lines:(old.memoryStage??0)>=2?[{speaker:id,text:old.mind<35?criticalMemoryLine[id]:reactions[id],expression:old.mind<35?'critical':old.mind<62?'anxious':'resolve'}]:crewDialog(s,id)};
  if(s.ap<1||s.food<1)return {state:s,lines:[{speaker:'EVE',text:'오늘은 상담에 쓸 행동력이나 식량이 부족합니다. 오늘의 하루 배급을 먼저 확인해 주세요.'}]};
  const n=copy(s) as V10,m=n.crew!.members.find(x=>x.id===id)!;

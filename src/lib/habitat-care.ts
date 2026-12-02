@@ -18,22 +18,22 @@ export const HABITAT_PROFILES:Record<AnimalId,Profile>={
  chimera:{clean:'분리 구역 정화',play:'단일 자극 탐색',install:'분리 자극 쉼터',cue:'동시에 여러 자극을 가하지 않고 각 반응을 분리합니다.',water:false}
 };
 export function habitatState(a:AnimalState):NonNullable<AnimalState['habitat']>{const h=a.habitat;return {cleanliness:cap(h?.cleanliness??80),activity:cap(h?.activity??65),installed:!!h?.installed,cleanDay:h?.cleanDay,playDay:h?.playDay};}
-export function habitatBlock(s:V10,a:AnimalState,action:HabitatAction):string|null{
+export function habitatBlock(s:V10,a:AnimalState,action:HabitatAction,spendAP=true):string|null{
  const h=habitatState(a);
  if(s.phase!=='day'||s.run||s.pending||!a.alive||s.security?.escapedIds.includes(a.id))return '격리실 관리 가능 상태가 아닙니다.';
  if(a.tutorialProtected&&s.tutorialStep<9)return '첫 실습 완료 후 개방';
  if(action==='install')return h.installed?'설치 완료':s.scrap<3||s.parts<1?'고철 3 · 부품 1 필요':null;
  if(action==='clean'&&h.cleanDay===s.day||action==='play'&&h.playDay===s.day)return '오늘 완료';
- if(s.ap<1)return '행동력 1 필요';
+ if(spendAP&&s.ap<1)return '행동력 1 필요';
  if(action==='clean'&&s.power<2)return '전력 2 필요';
  if(action==='play'&&(a.hp<35||a.stress>=85))return '건강·스트레스부터 안정시키세요.';
  return null;
 }
-export function manageHabitat(s:V10,id:AnimalId,action:HabitatAction):V10{
- const target=s.animals.find(a=>a.id===id&&a.alive);if(!target||habitatBlock(s,target,action))return s;
+export function manageHabitat(s:V10,id:AnimalId,action:HabitatAction,spendAP=true):V10{
+ const target=s.animals.find(a=>a.id===id&&a.alive);if(!target||habitatBlock(s,target,action,spendAP))return s;
  const n=copy(s) as V10,a=n.animals.find(x=>x.id===id&&x.alive)!,h=habitatState(a),p=HABITAT_PROFILES[id];a.habitat=h;
- if(action==='clean'){n.ap--;n.power-=2;h.cleanDay=n.day;h.cleanliness=cap(h.cleanliness+45);a.contamination=cap(a.contamination-8);a.sickness=cap((a.sickness??0)-4);}
- if(action==='play'){n.ap--;h.playDay=n.day;h.activity=cap(h.activity+40);a.stress=cap(a.stress-10);a.bond=cap(a.bond+6);}
+ if(action==='clean'){if(spendAP)n.ap--;n.power-=2;h.cleanDay=n.day;h.cleanliness=cap(h.cleanliness+45);a.contamination=cap(a.contamination-8);a.sickness=cap((a.sickness??0)-4);}
+ if(action==='play'){if(spendAP)n.ap--;h.playDay=n.day;h.activity=cap(h.activity+40);a.stress=cap(a.stress-10);a.bond=cap(a.bond+6);}
  if(action==='install'){n.scrap-=3;n.parts--;h.installed=true;h.activity=cap(h.activity+15);a.stress=cap(a.stress-5);}
  const title=action==='clean'?p.clean:action==='play'?p.play:p.install;
  n.lastOutcome=a.name+' · '+title+' 완료. '+p.cue;

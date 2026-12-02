@@ -50,7 +50,7 @@ body:has(.v61-tour-overlay.is-field-guide) #ark-field-workspace [data-tour] { ou
 .ark-field-dialog-shade p { flex:none; margin:0; line-height:1.6; color:#c2d1d7; }
 .ark-field-dialog-shade .ark-field-event-art { flex:none; height:clamp(120px,23dvh,230px)!important; margin:0; border-radius:6px; image-rendering:auto; }
 .ark-field-dialog-shade .ark-field-event-options { display:grid!important; flex:none; grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:8px; margin:0; }
-.ark-field-dialog-shade .ark-field-event-options>button { display:flex; align-items:center; gap:10px; min-height:60px!important; margin:0; padding:12px; border:1px solid #4d6973; border-radius:6px; background:#263b45; text-align:left; }
+.ark-field-dialog-shade .ark-field-event-options>button { display:flex!important; flex-direction:row!important; justify-content:flex-start!important; align-items:center; gap:10px; min-height:60px!important; margin:0; padding:12px; border:1px solid #4d6973; border-radius:6px; background:#263b45; text-align:left!important; }
 .ark-field-dialog-shade .ark-field-event-options .ark-pass-event { grid-column:1/-1; min-height:40px!important; background:transparent; color:#b7c5cd; border-color:#3e525e; }
 .ark-field-dialog-shade .ark-event-option-arrow { margin-inline-start:auto; flex:none; }
 .ark-field-dialog-shade .ark-event-option-icon { flex:none; }
@@ -59,13 +59,20 @@ body:has(.v61-tour-overlay.is-field-guide) #ark-field-workspace [data-tour] { ou
 .ark-field-dialog-shade [data-tour=field-supply-choice] { border-color:#e8c36c!important; box-shadow:0 0 0 2px #e8c36c44,0 24px 80px #000a!important; }
 
 /* Smooth environmental material and lighting; character sprite artwork stays unchanged. */
-#ark-field-workspace .ark-world-viewport>.v33-route-map.v57-field-map { background-size:720px!important; image-rendering:auto; transition:transform var(--travel-ms) cubic-bezier(.22,.6,.36,1); }
-#ark-field-workspace .ark-world-ranger { transition:left var(--travel-ms) cubic-bezier(.22,.6,.36,1),top var(--travel-ms) cubic-bezier(.22,.6,.36,1); filter:drop-shadow(0 5px 5px #000b); }
+#ark-field-workspace .ark-world-viewport>.v33-route-map.v57-field-map { background-size:720px!important; image-rendering:auto; transition:none; }
+#ark-field-workspace .ark-world-ranger { left:0; top:0; transform:translate3d(var(--ranger-x,0px),var(--ranger-y,0px),0) translate(-50%,-98%); transition:none; }
+#ark-field-workspace .ark-world-viewport[data-measured=false] .ark-world-ranger { visibility:hidden; }
+#ark-field-workspace .ark-world-viewport[data-stride]>.v33-route-map.v57-field-map,
+#ark-field-workspace .ark-world-viewport[data-stride] .ark-world-ranger { transition:transform var(--travel-ms) cubic-bezier(.22,.6,.36,1); }
+#ark-field-workspace .ark-world-viewport[data-stride] .v62-move-indicator { visibility:hidden; }
 #ark-field-workspace .ark-world-viewport .v33-route-cell { border:0!important; box-shadow:none!important; }
 #ark-field-workspace .ark-world-viewport .v33-route-cell:not(.v33-route-fog) { background:transparent!important; }
 #ark-field-workspace .ark-world-viewport .v71-grass { image-rendering:auto; opacity:.72; filter:saturate(.7) brightness(.9) drop-shadow(0 4px 3px #0008); }
 #ark-field-workspace .ark-field-atmosphere { box-shadow:inset 0 0 70px #07101890; }
 #ark-field-workspace .ark-field-atmosphere::before { content:""; position:absolute; inset:-12%; background:radial-gradient(ellipse at 25% 40%,#abc3bd12,transparent 50%),radial-gradient(ellipse at 75% 65%,#abc3bd15,transparent 45%); filter:blur(14px); animation:field-haze-drift 24s ease-in-out infinite alternate; }
+#ark-field-workspace .ark-world-viewport[data-light=false]:not([data-region=rail])>.v33-route-map.v57-field-map::after {
+ background:radial-gradient(circle calc(var(--field-glow-radius)*.72) at var(--v57-light-x) var(--v57-light-y),#08121926 0%,#09141d70 46%,#07101bdc 94%)!important;
+}
 .ark-field-dialog-shade .ark-event-frame { image-rendering:auto; animation:field-cinematic-breathe 14s ease-in-out infinite alternate; }
 .ark-field-dialog-shade .ark-event-open-crate { image-rendering:auto; animation-timing-function:cubic-bezier(.2,.65,.3,1); }
 .ark-field-dialog-shade .ark-event-ambient i { width:3px; height:3px; border-radius:50%; filter:blur(.6px); }
@@ -85,7 +92,7 @@ body:has(.v61-tour-overlay.is-field-guide) #ark-field-workspace [data-tour] { ou
  #ark-field-workspace>.v33-banner .ark-live-resources { display:none; }
  #ark-field-workspace>.v33-mission-layout,#ark-field-workspace:not(.v33-is-hunt)>.v33-mission-layout { grid-template-columns:minmax(0,1fr)!important; grid-template-rows:minmax(180px,1.1fr) minmax(150px,1fr)!important; }
  #ark-field-workspace .v33-theater { grid-column:1!important; grid-row:1!important; }
- #ark-field-workspace .v33-side-console { grid-column:1!important; grid-row:2!important; }
+ #ark-field-workspace .v33-mission-layout>.v33-side-console { grid-column:1!important; grid-row:2!important; }
  #ark-field-workspace .v44-specimen-column { display:none!important; }
  #ark-field-workspace .v33-hidden-map { width:min(100%,calc(var(--mission-height,600px)*.5 - 105px))!important; }
  #ark-field-workspace[data-capture-training=true][data-lesson-panel=traits] .v44-specimen-column { display:block!important; grid-column:1!important; grid-row:2!important; }
@@ -103,5 +110,5 @@ body:has(.v61-tour-overlay.is-field-guide) #ark-field-workspace [data-tour] { ou
 }
 @media(prefers-reduced-motion:reduce) {
  #ark-field-workspace .ark-field-atmosphere::before,.ark-field-dialog-shade .ark-event-frame { animation:none; }
- #ark-field-workspace .ark-world-ranger,#ark-field-workspace .ark-world-viewport>.v33-route-map.v57-field-map { transition:none; }
+ #ark-field-workspace .ark-world-ranger,#ark-field-workspace .ark-world-viewport>.v33-route-map.v57-field-map { transition:none!important; }
 }

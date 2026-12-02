@@ -24,7 +24,7 @@ export function isThreatListeningDrill(f:FieldState){return f.tutorialStep==='li
 export type RoamingEnemy='slime'|'echo'|'mutant';
 export type FieldChoice={id:string;kind:'cache'|'signal'|'hazard';title:string;description:string;danger:number;reward:number;eventId?:string};
 type WildlifeFootstep={cell:number;next:number;order?:number;tick?:number};
-export type FieldThreat={position:number;alert:number;mode:'search'|'closing';kind?:RoamingEnemy;mutantVariant?:number;origin?:number;lastSeen?:number;stage?:'patrol'|'investigate'|'alerted'|'chase'|'search'|'retreat';ticks?:number;warningTicks?:number;cooldown?:number};
+export type FieldThreat={position:number;alert:number;mode:'search'|'closing';kind?:RoamingEnemy;mutantVariant?:number;origin?:number;lastSeen?:number;stage?:'patrol'|'investigate'|'alerted'|'chase'|'search'|'ambush'|'retreat';ticks?:number;warningTicks?:number;cooldown?:number};
 export type SporeSwarm={position:number;origin:number;alert:number;target?:number;mode:'drift'|'chase'|'search';ticks:number};
 export type FieldState={region?:RegionId;facing?:'up'|'right'|'down'|'left';acoustic?:{step:number;serial:number;direction:string;range:string;pan:number;strength:number;kind:'animal'|'exit'|'threat'|'fragment'};originFragments?:Record<number,number>;lightOff?:boolean;lightSteps?:number;tutorialStep?:FieldTutorialStep;mutantNextTurn?:number;autonomousTicks?:number;sporeTicks?:number;sporeSwarm?:SporeSwarm|null;sporeSpread?:{turn:number;active:number[];cells:number[];lastGrowth?:number[]};worldShift?:{serial:number;nextStep:number;lastStep:number;notice:string};combat?:FieldCombat|null;interruptedCapture?:CaptureState|null;threat?:FieldThreat|null;mutantSpawns?:number;mutantNextStep?:number;previousPosition?:number;discovered?:number[];concealed?:boolean;tiles:FieldTile[];position:number;visited:number[];steps:number;staminaRemainder?:number;clues:number;loot:number;noise:number;wildlifeIndex:number;wildlifeSpecies?:Record<number,AnimalId>;wildlifeTrails?:Record<number,WildlifeFootstep[]>;wildlifeTurn?:number;eventHistory?:string[];unopenedCaches?:Record<number,FieldChoice>;seenSpecies?:AnimalId[];encountered:boolean;lastEvent:string;pressure?:number;width?:number;height?:number;origin?:number;exitIndex?:number;choice?:FieldChoice|null;sortie?:number};
 export type DeviceKind='cage'|'bait'|'sound'|'light'|'barrier';
@@ -246,14 +246,14 @@ export function advanceFieldThreat(f:FieldState,noise=f.noise,_relayLevel=0,ligh
  const {costs,neighbors}=sporePaths(f,goal);
  const d=costs.get(t.position)??Infinity;
  // Early sectors can lose the administrator's trail in quiet, distant movement.
- if(index<=1&&pace==='quiet'&&d>4&&t.ticks%2===0){t.mode='search';t.stage='search';t.warningTicks=0;return false;}
+ if(!stage&&index<=1&&pace==='quiet'&&d>4&&t.ticks%2===0){t.mode='search';t.stage='search';t.warningTicks=0;return false;}
  // Keep accumulated suspicion and feed actual movement cues into it. Loud
  // movement and a live beam are easier to track; careful movement bleeds it off.
  const soundCue=Math.ceil(Math.max(0,noise)/(ability==='sound-hunt'?1.4:ability==='false-signal'?3:2));
  const lightCue=lightOn?(ability==='light-drain'?7:ability==='obscure'?1:4):0;
  const quietMask=pace==='quiet'?(ability==='false-signal'?2:ability==='sound-hunt'?3:6):0;
  t.alert=Math.max(0,Math.min(100,Math.max(t.alert??0,f.pressure??0)+soundCue+lightCue-quietMask));
- if(stage){t.stage=stage;t.mode=stage==='patrol'||stage==='search'?'search':'closing';}
+ if(stage){t.stage=stage;t.mode=stage==='patrol'||stage==='search'||stage==='retreat'?'search':'closing';}
  else{t.mode='closing';t.stage='chase';}
  if(!f.concealed&&goal===f.position)t.lastSeen=f.position;
  // Advanced variants anticipate the next step or cut off the known exit; never pass walls or teleport.
@@ -263,16 +263,17 @@ export function advanceFieldThreat(f:FieldState,noise=f.noise,_relayLevel=0,ligh
  const intercept=goal===f.position&&target!==undefined?sporePaths(f,target).costs:null;
  const exitCosts=goal===f.position&&index>=4&&f.exitIndex!==undefined?sporePaths(f,f.exitIndex).costs:null;
  const steps=ability==='route-lock'||ability==='slip'||ability==='charge'?3:ability==='armor'||ability==='regenerate'?1:2;
+ const stopDistance=stage==='patrol'||stage==='retreat'?0:1;
  for(let i=0;i<steps;i++){
-  if((costs.get(t.position)??Infinity)<=(stage==='patrol'?0:1))break;
+  if((costs.get(t.position)??Infinity)<=stopDistance)break;
   const score=(cell:number)=>(costs.get(cell)??Infinity)+(intercept?Math.min(12,intercept.get(cell)??12)*.35:0)+(exitCosts?Math.min(12,exitCosts.get(cell)??12)*.15:0);
   const next=neighbors(t.position).filter(j=>(costs.get(j)??Infinity)<(costs.get(t.position)??Infinity)).sort((a,b)=>score(a)-score(b))[0];
   if(next===undefined)break;
   if(i===0&&t.ticks%tier.trailEvery===0)depositMutantSpores(f,t.position);
   t.position=next;
  }
- const close=(costs.get(t.position)??Infinity)<=(stage==='patrol'?0:1);
- t.warningTicks=close?1:0;return close;
+ const close=(costs.get(t.position)??Infinity)<=stopDistance;
+ t.warningTicks=close&&goal===f.position&&stage!=='retreat'?1:0;return close;
 }
 /** Each expedition gets its own seeded layout, a new exit and a guaranteed walkable corridor. */
 /** Place unique record shards on reachable empty ground, independent of ordinary loot. */

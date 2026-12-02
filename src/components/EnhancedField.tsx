@@ -1,11 +1,11 @@
 'use client';
 import ArtSlot from './ArtSlot';
 import {useEffect,useRef,useState} from 'react';
-import {Swords,Shield,ShieldHalf,Cross,Radio,Users,Footprints,AlertTriangle} from 'lucide-react';
+import {Swords,Shield,ShieldHalf,Cross,Radio,Users,Footprints,AlertTriangle,ScanLine} from 'lucide-react';
 import {gameplayArt} from '@/lib/gameplay-art';
 import {createPortal} from 'react-dom';
 import type {V10} from '@/lib/game-v10';
-import {combatBlock,combatPulseCost,fieldEnemyClue,combatRoundLimit,escapeChance,resolveCombat,combatTurnFeedback,type CombatAction,baseUpgrades,upgradeLevel,upgradeMaxLevel,upgradeBlock,upgradeCost,type UpgradeId} from '@/lib/field-combat';
+import {combatAnalysisCost,combatBlock,combatPulseCost,fieldEnemyClue,combatRoundLimit,escapeChance,resolveCombat,combatTurnFeedback,type CombatAction,baseUpgrades,upgradeLevel,upgradeMaxLevel,upgradeBlock,upgradeCost,type UpgradeId} from '@/lib/field-combat';
 import {CREW_PROFILES,canWolfLastStand,type CrewId} from '@/lib/crew';
 import {combatStaffSprite} from '@/lib/character-art';
 import RangerSprite from './RangerSprite';
@@ -27,7 +27,8 @@ const actionDeck=[
  {id:'heal',label:'응급 치료',hint:'키트 1회 · 방호 최대 +24',icon:Cross,tone:'utility',key:'4'},
  {id:'pulse',label:'EVE 펄스',hint:'핵 피해·반격 완화 · 출동당 1회',icon:Radio,tone:'utility',key:'5'},
  {id:'support',label:'동행 지원',hint:'동행 직무 효과 · 출동당 1회',icon:Users,tone:'utility',key:'6'},
- {id:'retreat',label:'도망',hint:'실패 시 반격 위험',icon:Footprints,tone:'escape',key:'7'}
+ {id:'retreat',label:'도망',hint:'실패 시 반격 위험',icon:Footprints,tone:'escape',key:'7'},
+ {id:'analyze',label:'행동 판독',hint:'현재 공격의 의도를 읽습니다.',icon:ScanLine,tone:'utility',key:'8'}
 ] as const;
 type TurnPreview={action:CombatAction;before:V10;after:V10;feedback:ReturnType<typeof combatTurnFeedback>};
 function CombatGauge({label,value,max=100,kind}:{label:string;value:number;max?:number;kind:'enemy'|'operator'|'mind'|'stamina'|'infection'|'power'|'eve'}){
@@ -56,13 +57,13 @@ function CombatArena({state,onAction,playSound}:CombatProps){
    if(damage>0)playSound(105,.16);
    if(recovery>0)playSound(660,.14);
    if(!enemyDamage&&!damage&&!recovery)playSound(330,.09);
-  },reduced?0:190));
+  },reduced||action==='analyze'?0:190));
   timers.current.push(window.setTimeout(()=>{
    // Settle exactly the same outcome once; never replay an old turn over a new save.
    const current=latest.current;
    if(current.state===preview.before)current.onAction(action,{before:preview.before,after:preview.after});
    locked.current=false;setTurn(null);setImpact(false);timers.current=[];
-  },reduced?220:980));
+  },reduced||action==='analyze'?220:980));
  }
  useEffect(()=>{
  const key=(event:KeyboardEvent)=>{if(event.repeat||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||locked.current)return;const dialogs=document.querySelectorAll('[role="dialog"][aria-modal="true"]');if(dialogs.length&&dialogs[dialogs.length-1]!==arena.current)return;const target=event.target;if(target instanceof HTMLElement&&(target.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(target.tagName)))return;const item=actionDeck.find(x=>x.key===event.key);if(item){event.preventDefault();event.stopPropagation();act(item.id)}};
@@ -83,7 +84,7 @@ function CombatArena({state,onAction,playSound}:CombatProps){
  </div>
  <div className="ark-battle-readout">
  <div className="ark-battle-duel"><CombatGauge label="관리자 방호" value={integrity} kind="operator"/><span>VS</span><CombatGauge label="오염 핵 내구" value={hp} max={b.maxHp} kind="enemy"/></div>
- <div className="ark-battle-observe" id="v74-combat-intent"><div className="ark-battle-intent-head"><small>{turn?'행동 결과':'다음 행동 예고'}</small><b className="ark-battle-stagger" data-active={staggered}>{staggered?'경직 중':'경직 없음'}</b></div><p>{turn?(impact?turn.after.lastOutcome:'행동 수행 중…'):fieldEnemyClue(b)}{!turn&&staggered?' · 균형이 무너졌다.':''}</p></div>
+ <div className="ark-battle-observe" id="v74-combat-intent"><div className="ark-battle-intent-head"><small>{turn?'행동 결과':'다음 행동 예고'}</small><b className="ark-battle-stagger" data-active={staggered}>{staggered?'경직 중':'경직 없음'}</b></div><p>{turn?(impact?turn.after.lastOutcome:'행동 수행 중…'):fieldEnemyClue(b,state)}{!turn&&staggered?' · 균형이 무너졌다.':''}</p></div>
  </div>
  <div className="v74-combat-stage ark-battle-stage" data-action={activeAction} data-phase={turn?(impact?'impact':'windup'):'ready'} data-hit={!!(impact&&fx&&fx.damage>0)} data-enemy-hit={!!(impact&&fx&&fx.enemyDamage>0)} data-critical={critical} data-defeated={!!(impact&&fx?.defeated)} data-flashlight={run.gear.includes('flashlight')&&!display.field?.lightOff}>
  <ArtSlot src={gameplayArt.combat(run.region)}/><div className="ark-battle-party" data-companions={companions.length} aria-label="전투 인원"><div className="ark-battle-fighter"><RangerSprite direction="right"/>{impact&&fx&&fx.damage>0&&<strong className="ark-battle-number">-{fx.damage}</strong>}{impact&&fx&&fx.recovery>0&&<strong className="ark-battle-number heal">+{fx.recovery}</strong>}</div>{companions.map(id=>{const member=state.crew!.members.find(m=>m.id===id)!;return <img className="ark-battle-staff-sprite" key={id} src={combatStaffSprite(id)} alt={`${CREW_PROFILES[id].post} 전투 지원`} title={`${CREW_PROFILES[id].post} · HP ${member.hp}/100`}/>})}</div><div className="ark-battle-foe"><img className="v74-enemy" src={mutantSprite(b.mutantVariant)} data-mutant="active" alt={enemyName}/>{impact&&fx&&fx.enemyDamage>0&&<strong className="ark-battle-number">-{fx.enemyDamage}</strong>}</div>
@@ -91,10 +92,12 @@ function CombatArena({state,onAction,playSound}:CombatProps){
  {impact&&fx&&fx.infection>0&&<span className="ark-battle-infection">감염 +{fx.infection}</span>}
  <i className="ark-battle-hit-overlay" aria-hidden="true"/><span className="ark-battle-stage-label">{turn?(impact?fx?.defeated?'위협 격퇴':fx?.escaped?'도주 성공':fx?.fatal?'생체 신호 위급':'대응 결과 확인':'행동 실행 중'):'행동 대기'}</span></div>
  {critical&&<div className="ark-battle-critical" role="status"><AlertTriangle size={15}/> {integrity<=30?'방호 내구 위험':'관리자 정신력 위험'}{integrity<=30&&display.mind<=30?' · 정신력 위험':''}</div>}
- <div className="ark-battle-action-cost">행동당 ST −{Math.min(2,Math.max(0,state.stamina-1))}<span className="ark-battle-shortcuts"> · 단축키 1–7</span></div>
+ <div className="ark-battle-action-cost">교전 ST −{Math.min(2,Math.max(0,state.stamina-1))}<span className="ark-battle-shortcuts"> · 단축키 1–8</span></div>
  <div className="ark-battle-deck" aria-label="전투 행동" aria-busy={!!turn}>{actionDeck.map(({id,label,hint,key,tone,icon:Icon})=>{
   const blocked=combatBlock(state,id);
-  const details=id==='pulse'?`전력 −${combatPulseCost(b.mutantVariant)} · ${hint}`:id==='heal'?`키트 1회 · 방호 최대 +${Math.min(24,Math.max(0,100-run.integrity))}`:hint;
+  const analysisCost=combatAnalysisCost(state);
+  const details=id==='pulse'?`전력 −${combatPulseCost(b.mutantVariant)} · ${hint}`:id==='heal'?`키트 1회 · 방호 최대 +${Math.min(24,Math.max(0,100-run.integrity))}`:
+   id==='analyze'?`ST −3 · ${analysisCost?`코어 −${analysisCost}`:'기록관 지원'} · 턴 유지`:hint;
   return <button type="button" key={id} data-tone={tone} data-selected={activeAction===id} aria-keyshortcuts={key} disabled={!!turn||!!blocked} onClick={()=>act(id)} title={blocked??details}><span className="ark-battle-key" aria-hidden="true">{key}</span><Icon size={20} aria-hidden="true"/><span className="ark-battle-card-copy"><b>{label}</b><small>{blocked??details}</small>{id==='retreat'&&<span className="ark-battle-escape"><span>도주 성공률 {escapeChance(state)}%</span><i><em style={{width:escapeChance(state)+'%'}}/></i></span>}</span></button>;
  })}</div>
  {canWolfLastStand(state)&&<button type="button" className="origin-sacrifice" disabled={!!turn} onClick={()=>onAction('wolf-last-stand')}>경비관의 마지막 엄호 요청 · 영구 이탈</button>}

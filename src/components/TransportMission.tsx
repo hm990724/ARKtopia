@@ -8,7 +8,18 @@ const clamp=(n:number)=>Math.max(0,Math.min(100,n));
 const START=20,DOCK=4,MAX_STEPS=14;
 const labels:Record<Tile,string>={floor:'안전',spore:'포자',rubble:'잔해',wall:'차단',dock:'도킹'};
 const modes:Record<Mode,{name:string;hint:string;cost:number}>={steady:{name:'저속 운송',hint:'전력 2 · 안전 지형',cost:2},brace:{name:'충격 완충',hint:'전력 3 · 잔해 피해 감소',cost:3},rush:{name:'신속 통과',hint:'전력 1 · 포자 노출 감소',cost:1}};
-function CapsulePod({small=false}:{small?:boolean}){return <svg className={'ark-capsule-pod'+(small?' is-small':'')} viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2 38 13v35L24 62 10 48V13z" fill="#293944" stroke="#bdebd8" strokeWidth="2"/><path d="M15 17h18v22H15z" fill="#14232d" stroke="#87cbb5" strokeWidth="2"/><path d="M18 21h12v13H18z" fill="#70c7d1" opacity=".8"/><path d="M20 25h8v6h-8z" fill="#d8f9e8" opacity=".8"/><path d="M13 43h22M18 49h12" stroke="#efbf8c" strokeWidth="3" strokeLinecap="round"/><circle cx="24" cy="12" r="2" fill="#f4d38b"/></svg>}
+const transportArt='/assets/gameplay/facility/';
+function CapsulePod({small=false}:{small?:boolean}){
+ // eslint-disable-next-line @next/next/no-img-element
+ return <img className={'ark-capsule-pod'+(small?' is-small':'')} src={transportArt+'transport-capsule.webp'} alt="" width={112} height={59} decoding="async"/>;
+}
+function DockSocket({status}:{status:'standby'|'ready'|'sealed'}){
+ return <div className="ark-dock-socket" data-lock={status}>
+  {/* eslint-disable-next-line @next/next/no-img-element */}
+  <img src={transportArt+'transport-dock.webp'} alt="" width={83} height={152} decoding="async"/>
+  <span>{status==='sealed'?'잠금 완료':status==='ready'?'도킹 준비':'격리실 도킹 베이'}</span>
+ </div>;
+}
 export function transportBoard(seed:number):Tile[]{return Array.from({length:25},(_,i)=>{if(i===DOCK)return 'dock';if(i===START)return 'floor';if([6,8,16,18].includes(i))return 'wall';const r=((Math.imul(seed+17,1103515245)^Math.imul(i+11,2654435761))>>>0)%100;return r<30?'spore':r<56?'rubble':'floor';});}
 export function transportAdjacent(a:number,b:number){return b>=0&&b<25&&Math.abs(a%5-b%5)+Math.abs(Math.floor(a/5)-Math.floor(b/5))===1;}
 export function transportStep(s:Transit,to:number,mode:Mode,board:Tile[],m:Modules,controlQuality=0):Transit{
@@ -53,7 +64,7 @@ export default function TransportMission({seed,animal,room,initialContamination,
  const timer=window.setInterval(()=>{
   const now=performance.now(),dt=Math.min(.08,(now-last)/1000);
   last=now;
-  if(guided&&!steered.current)return;
+  if(document.hidden||(guided&&!steered.current))return;
   const before=state.current;
   if(guided&&before.elapsed===0)setLog('조종 입력 확인 · 벽 사이의 틈을 향해 움직이세요.');
   let next=driveFrame(before,dt);
@@ -107,11 +118,12 @@ export default function TransportMission({seed,animal,room,initialContamination,
    <div className="ark-transit-arena-wrap"><div className="ark-transit-arena" ref={arena} onPointerMove={e=>steer(e.clientX,e.clientY)} onPointerDown={e=>steer(e.clientX,e.clientY)} role="application" aria-label="마우스로 캡슐을 조종해 격리 이송 장애물을 피하세요">
     <div className="ark-transit-lane-markings"/><div className="ark-transit-depth"/>
     {hazards.current.map(h=>{const x=h.x-elapsed*routeSpeed;if(x < -12 || x>115)return null;return h.kind==='gate'?<div key={h.id} className="ark-transit-gate" style={{left:`${x}%`,'--gap-top':`${Math.max(8,h.gap*100-h.aperture/2)}%`,'--gap-bottom':`${Math.min(92,h.gap*100+h.aperture/2)}%`} as CSSProperties} aria-label="위아래 벽 장애물"><i/><b/><span>통과 틈</span></div>:<div key={h.id} className="ark-transit-spore" style={{left:`${x}%`,top:`${h.gap*100}%`}} aria-label="포자 구름">✺</div>})}
-    <div className="ark-transit-player" style={{left:`${pos.x}%`,top:`${pos.y}%`}}><CapsulePod/></div><div className="ark-transit-dock-line"><span>격리실 도킹 베이</span></div>
+    <div className="ark-transit-player" data-impact={!!impact} style={{left:`${pos.x}%`,top:`${pos.y}%`}}><CapsulePod/></div>
+    <DockSocket status={elapsed/duration>.82?'ready':'standby'}/>
     {!running&&<div className="ark-transit-start"><CapsulePod small/><b>{started?'이송 일시정지':'격리 이송 대기'}</b><span>마우스 또는 방향키로 캡슐을 움직이고 벽 틈을 통과하세요.</span><button type="button" data-tour={guided&&!started?'transit-start':undefined} onClick={()=>{setStarted(true);setRunning(true);setLog(guided?'조종 입력 대기 · 마우스나 방향키로 캡슐을 움직이면 이송이 시작됩니다.':'이송 중 · 벽 사이의 열린 틈으로 캡슐을 이동하세요.')}}>{started?'이송 재개':'이송 시작'} →</button></div>}
     {impact&&<div className="ark-transit-impact" role="alert">{impact}</div>}
    </div><div className="ark-transit-arena-foot"><span>← → ↑ ↓ / WASD</span><span>통과 {passed} · 남은 경로 {Math.max(0,duration-elapsed).toFixed(0)}초</span></div></div>
    <div className="ark-transport-log" role="status">{log}</div><button type="button" disabled={serviceUsed||elapsed<1.5||stability>=100&&contamination===0} onClick={stabilize}>{serviceUsed?'완충 장치 사용 완료':'비상 완충 · 1회'}</button><small>벽 충돌은 캡슐 안정도를 크게 떨어뜨립니다. 낮은 안정도는 최종 구조 판정에 반영됩니다.</small>
-  </>:<><h4>{stability<=0?'비상 수동 이송 전환':'격리실 도킹 완료'}</h4><div className="ark-transport-score"><div>이송 품질 <b>{Math.round(q*100)}%</b></div><div>최종 구조 성공률 <b>{chance(q)}%</b></div></div><div className="ark-transport-log" role="status">{log}</div><button type="button" data-action="primary" className="ark-transport-confirm" onClick={()=>{if(finished.current)return;finished.current=true;onFinish(q);}}>격리 이송 결과 확정</button></>}
+  </>:<><h4>{stability<=0?'비상 수동 이송 전환':'격리실 도킹 완료'}</h4><div className="ark-dock-result" data-failed={stability<=0}><CapsulePod/><DockSocket status={stability>0?'sealed':'standby'}/></div><div className="ark-transport-score"><div>이송 품질 <b>{Math.round(q*100)}%</b></div><div>최종 구조 성공률 <b>{chance(q)}%</b></div></div><div className="ark-transport-log" role="status">{log}</div><button type="button" data-action="primary" className="ark-transport-confirm" onClick={()=>{if(finished.current)return;finished.current=true;onFinish(q);}}>격리 이송 결과 확정</button></>}
  </section>
 }

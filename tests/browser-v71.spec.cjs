@@ -146,11 +146,12 @@ test('mobile combat keeps all actions available and previews the signal jamming 
  await expect(page.getByRole('meter',{name:'EVE 코어',exact:true})).toBeInViewport({ratio:1});
  await expect(page.getByText('다음 행동 예고',{exact:true})).toBeVisible();
  await expect(page.getByText('경직 없음',{exact:true})).toBeVisible();
- const team=page.getByLabel('동행 직원 상태');
+ const team=page.getByRole('dialog',{name:/MUTANT-17/}).getByLabel('동행 직원 상태');
  await expect(team).toBeInViewport({ratio:1});
  await expect(team.getByText(/의무관/)).toBeVisible();
  await expect(team.getByText(/보안관/)).toBeVisible();
- await expect(tray.getByRole('button')).toHaveCount(7);
+ await expect(tray.getByRole('button')).toHaveCount(8);
+ await expect(tray.getByRole('button',{name:/행동 판독/})).toBeDisabled();
  for(const button of await tray.getByRole('button').all())await expect(button).toBeInViewport({ratio:1});
  await expect(tray.getByRole('button',{name:/EVE 펄스/})).toContainText('전력 −5');
  await page.evaluate(()=>{
@@ -223,6 +224,7 @@ test('roaming wildlife leaves steps 2–6 after its sixth move',async({page})=>{
  await expect(page.locator('.ark-wildlife-footstep[data-step="1"]')).toHaveCount(0);
  await expect(page.locator('.ark-wildlife-footstep[data-step="6"]')).toHaveAttribute('aria-label',/방향/);
  await expect(page.locator('.v91-route-animal[data-arrived=true]')).toHaveCSS('animation-name','ark-wildlife-step');
+ await page.clock.runFor(600);
  const snapshot=await state(page);
  const position=snapshot.field.wildlifeIndex;
  expect(snapshot.field.wildlifeTrails[position].map(step=>step.order)).toEqual([2,3,4,5,6]);
@@ -511,6 +513,8 @@ test('transport pause stops steering and a wall hit applies damage once',async({
  await seed(page,s);
  await page.getByRole('button',{name:/격리실로 구조한다/}).click();
  const transport=page.getByRole('region',{name:'격리 이송 작전'});
+ await expect(transport.locator('.ark-capsule-pod').first()).toHaveJSProperty('naturalWidth',112);
+ await expect(transport.locator('.ark-dock-socket img')).toHaveJSProperty('naturalWidth',83);
  await expect(page.getByLabel('EVE 튜토리얼: 첫 격리 이송')).toContainText('벽 사이의 틈을 지나');
  const firstGap=await transport.locator('.ark-transit-gate').first().evaluate(gate=>parseFloat(gate.style.getPropertyValue('--gap-bottom'))-parseFloat(gate.style.getPropertyValue('--gap-top')));
  expect(firstGap).toBeCloseTo(36);

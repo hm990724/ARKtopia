@@ -1,4 +1,5 @@
 import type {V10} from './game-v10';
+import {needsFirstShift} from './first-shift';
 export type GameTab='hub'|'expedition'|'animals'|'research'|'synthesis'|'supplies'|'upgrades'|'records'|'cctv'|'hq';
 export function firstCarePhase(s:V10){
  if(!s.onboardingSeen?.includes('first-care-route')||s.tutorialStep!==5||s.headquarters?.firstReport||!s.animals.some(a=>a.id==='rabbit'&&a.alive))return null;
@@ -11,6 +12,7 @@ export function firstCarePhase(s:V10){
 }
 
 export function tutorialDestination(s:V10):GameTab{
+ if(needsFirstShift(s))return 'hub';
  const care=firstCarePhase(s);
  if(care==='build-camera'||care==='build-lab')return 'upgrades';
  if(care==='connect-camera'||care==='check-camera')return 'cctv';
@@ -25,6 +27,7 @@ export function tutorialDestination(s:V10):GameTab{
 }
 /** Screen access is independent of action points and of daily settlement. */
 export function tabLockReason(s:V10|null,id:GameTab):string|null{
+ if(id==='expedition'&&needsFirstShift(s))return '중앙 지도에서 첫 순찰을 마치거나 안내를 건너뛰세요.';
  if(!s||id==='hub'||id==='expedition'||id==='supplies'||id==='upgrades')return null;
  const rescuedCount=s.animals.filter(a=>a.alive).length;
  if(id==='records')return s.tutorialStep>=3||s.encounters>0||s.archive?.revealPending?null:'첫 탐사를 마치면 분석실이 해금됩니다.';
