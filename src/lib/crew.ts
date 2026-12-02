@@ -97,6 +97,26 @@ export function crewSupport(s:V10,id:CrewId):V10{
 export function medicGuidePending(s:V10):boolean{
  return s.headquarters.transferred.includes('rabbit')&&!s.onboardingSeen?.includes('medic-controls')&&!!s.crew?.members.some(member=>member.id==='rabbit'&&member.mind>0);
 }
+export function medicPracticeStage(s:V10):'talk'|'medical'|'counsel'|'complete'{
+ const member=s.crew?.members.find(m=>m.id==='rabbit');
+ if(!member?.lastSpokenDay)return 'talk';
+ if(!member.lastCareDay)return 'medical';
+ return member.lastCounselDay?'complete':'counsel';
+}
+export function prepareMedicPractice(s:V10):V10{
+ if(!medicGuidePending(s)||s.onboardingSeen?.includes('medic-practice-kit'))return s;
+ const n=structuredClone(s);n.ap=Math.max(3,n.ap);n.food=Math.max(2,n.food);n.medicine=Math.max(1,n.medicine);
+ n.onboardingSeen=[...(n.onboardingSeen??[]),'medic-practice-kit'];return n;
+}
+export function completeMedicPractice(s:V10):V10{
+ if(!medicGuidePending(s)||medicPracticeStage(s)!=='complete')return s;
+ const n=structuredClone(s);
+ Object.assign(n,{tutorialStep:9,power:100,eve:100,mind:100,stamina:100,infection:0,threat:0,eventRisk:0,facility:100,shield:100,flashlight:100,ap:n.start==='station'?5:4});
+ n.onboardingSeen=[...(n.onboardingSeen??[]),'medic-controls','tutorial-resources-reset'];
+ for(const member of n.crew!.members){member.hp=100;member.mind=100;member.stability=100;member.lastSpokenDay=0;member.lastCareDay=0;member.lastCounselDay=0;}
+ n.lastOutcome='기초 실습 완료 · 전력·EVE 코어·정신력·현장 ST·시설 상태 100, 감염·추적 위험 0. 이제 직접 시설을 운영하세요.';
+ return n;
+}
 /** Progressive deterioration. Early days are stable; prolonged duty and low vitals cause trouble. */
 export function crewNight(s:V10):void{
  const crew=ensureCrew(s);

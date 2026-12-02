@@ -1043,8 +1043,8 @@ export function performVeiledHunt(s:V10,command:import('./hidden-hunt').HuntComm
  const outcome=performHuntAction(s.capture.hunt,command);
  if(!outcome.changed)return s;
  const n=copy(s) as V10;n.capture!.hunt=outcome.state;n.lastOutcome=outcome.state.lastEvent;
- if(command.type!=='reveal')tickFieldSpores(n);
- if(n.field!.threat){const noise=command.type==='wait'?-8:command.type==='net'?(command.method==='calm'?-4:command.method==='cage'?6:18):command.type==='sound'?22:command.type==='search'?5:3;n.field!.noise=cap(n.field!.noise+noise);if(command.type!=='wait')n.field!.concealed=false;}
+ if(command.type!=='reveal'&&command.type!=='lesson-start'&&command.type!=='lesson-next')tickFieldSpores(n);
+ if(n.field!.threat&&command.type!=='lesson-start'&&command.type!=='lesson-next'){const noise=command.type==='wait'?-8:command.type==='net'?(command.method==='calm'?-4:command.method==='cage'?6:18):command.type==='sound'?22:command.type==='search'?5:3;n.field!.noise=cap(n.field!.noise+noise);if(command.type!=='wait')n.field!.concealed=false;}
  if(command.type==='reveal'&&command.clue!==undefined&&outcome.state.revealed[command.clue])noteSpeciesTrait(n,outcome.state.species,command.clue);
  outcome.state.revealed.forEach((known,i)=>{if(known&&!s.capture!.hunt!.revealed[i])noteSpeciesTrait(n,outcome.state.species,i)});
  if(['search','reveal','bait','sound','light','barrier','wait'].includes(command.type)){const cell=command.cell===undefined?'':` / 조사 칸 ${String.fromCharCode(65+(command.cell%huntSize(outcome.state)))}${Math.floor(command.cell/huntSize(outcome.state))+1}`;noteFieldAction(n,outcome.state.species,outcome.state.lastEvent+cell);}

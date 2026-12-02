@@ -11,7 +11,7 @@ export const HUNT_CELLS=HUNT_SIZE*HUNT_SIZE;
 export type HuntTool='bait'|'sound'|'light'|'barrier';
 export type HuntMode='search'|'net'|HuntTool|'wait'|'reveal';
 export type CaptureMethod='net'|'cage'|'calm';
-export type HuntCommand={type:HuntMode;cell?:number;clue?:number;setting?:HuntSetting;method?:CaptureMethod;aim?:number};
+export type HuntCommand={type:HuntMode|'lesson-start'|'lesson-next';cell?:number;clue?:number;setting?:HuntSetting;method?:CaptureMethod;aim?:number};
 export type Terrain='thicket'|'path'|'mud'|'water'|'ruin'|'root';
 export type HuntSetting='quiet'|'dim'|'bright'|'cool-clean'|'warm-clean'|'cool-dirty'|'warm-dirty';
 export type HuntObject={cell:number;kind:HuntTool;life:number;setting?:HuntSetting};
@@ -40,7 +40,9 @@ export function observationAge(state:HuntState,cell:number):number{
  const evidence=observedEvidence(state,cell);
  return evidence?Math.max(0,state.turn-evidence.turn):-1;
 }
-export function huntTutorialGuide(state:HuntState){
+export type HuntTutorialGuide={target:string;title:string;body:string;cell?:number;observe?:boolean;mode?:HuntMode;method?:CaptureMethod;clue?:number;step?:number};
+export function huntTutorialGuide(state:HuntState):HuntTutorialGuide|null{
+ if(state.lesson)return detailedHuntGuide(state);
  if(!state.tutorial||state.outcome!=='playing')return null;
  if(state.scanTurn===undefined)return {target:'hunt-listen',title:'포획 실습 · 소리로 범위 좁히기',body:'풀숲에서는 모습이 보이지 않습니다. 「소리 측정」을 쓰면 소리가 들린 구역이 지도에 표시됩니다. 먼저 소리를 들어 보세요.'};
  if(state.lastSearch?.found&&state.lastSearch.cell===state.position)return {target:'hunt-capture',cell:state.position,title:'포획 실습 · 그물 던지기',body:'토끼를 찾았습니다. 「직접 그물」을 선택한 뒤 노란 칸의 가운데를 눌러 던져 보세요. 그물이 닿아야 포획이 완료됩니다.'};
@@ -51,8 +53,32 @@ export function huntTutorialGuide(state:HuntState){
  return {target:'hunt-escape',cell:state.position,title:'포획 실습 · 도망간 방향 좇기',body:`발자국이 ${direction.trim()||'다른 풀숲'}으로 이어집니다. 지금은 그물을 던지기 전에 노란 풀숲을 조사해 보세요. 다음 탐사에서는 발자국과 풀의 흔들림으로 도망간 곳을 직접 예상해야 합니다.`};
 }
 
+export const HUNT_LESSONS=[
+ {type:'wait',title:'소리 측정',intro:'풀숲에서는 모습이 보이지 않습니다. 소리 측정으로 소리가 들리는 방향부터 좁혀 보세요.',result:'지도에 밝게 표시된 구역과 오른쪽 방향표를 살펴보세요. 청음은 넓은 범위를 알려 줍니다. 토끼의 정확한 위치는 흔적을 조사해야 알 수 있습니다.'},
+ {type:'reveal',clue:0,title:'첫 행동 특성',intro:'왼쪽의 첫 기밀 행동을 열어 이 토끼가 무엇을 경계하는지 알아보세요.',result:'토끼는 큰 소리를 피합니다. 소리는 항상 유인 수단이 아닙니다. 이 특성을 기억하고 잔향 소리를 놓아 반응을 보겠습니다.'},
+ {type:'sound',title:'소리에 대한 반응',intro:'잔향 소리를 선택한 뒤 노란 풀숲에 설치하세요. 토끼의 반응은 개체마다 다릅니다.',result:'신호가 퍼진 자리와 새로 남은 흔적을 살펴보세요. 토끼는 소리를 피해 이동합니다. 길을 몰아 줄 때 쓸 수 있지만 무작정 소리를 내면 포획이 어려워집니다.'},
+ {type:'barrier',title:'경로 봉쇄',intro:'경로 봉쇄를 선택하고 노란 칸을 막으세요. 도주할 길 하나를 줄여 보는 실습입니다.',result:'붉게 막힌 칸으로는 들어갈 수 없습니다. 남은 길을 열어 둬야 원하는 쪽으로 유도할 수 있습니다. 봉쇄한 칸과 주변 통로를 비교해 보세요.'},
+ {type:'reveal',clue:1,title:'두 번째 행동 특성',intro:'왼쪽의 두 번째 기밀 행동을 열어 이동 습성을 확인하세요.',result:'토끼는 평소 두 칸을 뛰지만 먹이 냄새에 반응하면 한 칸씩 접근합니다. 이제 먹이를 놓고 발자국이 가까워지는지 관찰하겠습니다.'},
+ {type:'bait',title:'먹이로 유도',intro:'먹이 배치를 선택하고 노란 칸에 놓으세요. 소리와 달리 토끼가 좋아하는 자극입니다.',result:'먹이 근처의 발자국을 살펴보세요. 토끼가 먹이 쪽으로 한 칸 다가왔습니다. 좋아하는 자극으로 이동을 늦추면 위치를 예상하기 쉬워집니다.'},
+ {type:'light',title:'유도 조명',intro:'유도 조명을 선택하고 노란 칸에 설치하세요. 빛에 대한 반응도 관찰해 봅니다.',result:'조명이 켜진 곳과 토끼의 이동 흔적을 비교하세요. 토끼는 강한 빛을 경계합니다. 빛을 좋아하는 개체에게는 같은 장비가 유인 수단이 됩니다.'},
+ {type:'reveal',clue:2,title:'세 번째 행동 특성',intro:'마지막 기밀 행동을 열어 남은 습성을 확인하세요.',result:'먹이 냄새를 확인할 때는 움직임이 느려집니다. 세 특성을 함께 읽으면 무작정 찍는 대신 이동할 곳을 예상할 수 있습니다.'},
+ {type:'net',title:'그물과 지난 발자국',intro:'직접 그물을 선택하고 노란 발자국 자리에 던져 보세요. 지나간 자리와 현재 위치의 차이를 확인합니다.',result:'토끼가 떠난 자리에는 그물이 빗나갑니다. 발자국은 이전 위치입니다. 다음에는 새 소리와 풀의 흔들림을 함께 보고 던지세요. 이번에는 유인 우리로 안전하게 확보하겠습니다.'},
+ {type:'net',method:'cage',title:'유인 우리 설치',intro:'유인 우리를 선택한 뒤 노란 칸에 설치하세요. 좋아하는 먹이와 함께 쓰면 기다렸다가 포획할 수 있습니다.',result:'우리 표식과 토끼의 이동 흔적을 살펴보세요. 설치만으로 끝나지 않습니다. 토끼가 입구로 접근했을 때 한 턴 기다리면 자동 잠금이 작동합니다.'},
+ {type:'wait',title:'우리로 접근할 시간 주기',intro:'소리 측정을 한 번 더 눌러 한 턴 기다리세요. 우리 안으로 들어오는 움직임과 잠금 효과를 확인합니다.',result:'유인 우리로 확보했습니다.'}
+] as const;
+export function detailedHuntGuide(state:HuntState):HuntTutorialGuide|null{
+ if(!state.tutorial||state.outcome!=='playing'||!state.lesson)return null;
+ const lesson=HUNT_LESSONS[state.lesson.step];
+ if(!lesson)return null;
+ const step=state.lesson.step,size=huntSize(state);
+ const near=[state.position-size,state.position+1,state.position+size,state.position-1].filter(i=>i>=0&&i<size*size&&huntDistance(state.position,i,size)===1&&state.terrain[i]!=='water'&&!state.objects.some(o=>o.cell===i&&o.kind==='barrier'));
+ const empty=near.find(i=>!state.objects.some(o=>o.cell===i))??near[0]??state.position;
+ const cell=step===8?Array.from({length:size*size},(_,i)=>i).find(i=>huntDistance(i,state.position,size)>=3):empty;
+ return {target:state.lesson.observing?'hunt-observe':lesson.type==='reveal'?'hunt-trait-'+lesson.clue:lesson.type==='wait'?'hunt-listen':'hunt-practice',cell:lesson.type==='wait'||lesson.type==='reveal'?undefined:cell,title:'포획 실습 · '+lesson.title,body:state.lesson.observing?lesson.result:lesson.intro,observe:state.lesson.observing,mode:lesson.type,method:'method' in lesson?lesson.method:undefined,clue:'clue' in lesson?lesson.clue:undefined,step};
+}
+
 export type HuntState={
- version:35;trap?:{cell:number;life:number;armedTurn?:number}|null;calmProgress?:number;captureMethod?:CaptureMethod;size?:6|8;trail?:{cell:number;turn:number}[];species:AnimalId;tutorial:boolean;seed:number;turn:number;actions:number;maxActions:number;
+ version:35;lesson?:{step:number;observing:boolean};trap?:{cell:number;life:number;armedTurn?:number}|null;calmProgress?:number;captureMethod?:CaptureMethod;size?:6|8;trail?:{cell:number;turn:number}[];species:AnimalId;tutorial:boolean;seed:number;turn:number;actions:number;maxActions:number;
  // Hidden except in searched clearings; the creature moves after an action.
  position:number;previous:number;footprints:number[];shaking:number[];
  terrain:Terrain[];objects:HuntObject[];revealed:boolean[];
@@ -232,6 +258,20 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
  const size=huntSize(raw),half=size/2;
  const unchanged: HuntResult={state:raw,changed:false,won:false,lost:false,penalty:nil};
  if(raw.outcome!=='playing'||raw.actions<=0)return unchanged;
+ if(action.type==='lesson-start'){
+  if(!raw.tutorial||raw.lesson)return unchanged;
+  const bonus=raw.actions>1?20:0;
+  return {state:{...raw,lesson:{step:0,observing:false},actions:raw.actions+bonus,maxActions:raw.maxActions+bonus},changed:true,won:false,lost:false,penalty:nil};
+ }
+ if(action.type==='lesson-next'){
+  if(!raw.lesson?.observing)return unchanged;
+  const objects=raw.lesson.step===3?raw.objects.filter(object=>object.kind!=='sound'):raw.objects;
+  return {state:{...raw,objects,lesson:{step:raw.lesson.step===10?10:raw.lesson.step+1,observing:false}},changed:true,won:false,lost:false,penalty:nil};
+ }
+ if(raw.lesson?.observing)return unchanged;
+ const exercise=raw.lesson?HUNT_LESSONS[raw.lesson.step]:undefined;
+ if(exercise&&(action.type!==exercise.type||('clue' in exercise&&action.clue!==exercise.clue)||('method' in exercise&&(action.method??'net')!==exercise.method)))return unchanged;
+
  if(action.type==='search'||action.type==='net'||['bait','sound','light','barrier'].includes(action.type)){
   if(!Number.isInteger(action.cell)||action.cell!<0||action.cell!>=size*size)return unchanged;
  }
@@ -321,14 +361,14 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   }
  }else if(action.type==='reveal'){
   const clue=action.clue;
-  if(clue===undefined||clue<0||clue>2||!Number.isInteger(clue)||current.revealed[clue])return unchanged;
+  if(clue===undefined||clue<0||clue>2||!Number.isInteger(clue)||(current.revealed[clue]&&!current.lesson))return unchanged;
   current.revealed[clue]=true;text=`행동 분석 ${clue+1} 해독 완료. 새로운 이동 습성을 확인했습니다.`;kind='hint';
  }
- current.actions--;current.turn++;current.lastCommand=action.type;current.selectedCell=action.cell??null;
+ current.actions--;current.turn++;current.lastCommand=action.type as HuntMode;current.selectedCell=action.cell??null;
  const from=current.position;
  const cautiousRabbit=current.tutorial&&current.species==='rabbit';
  const reactsToBait=current.objects.some(obj=>obj.kind==='bait'&&obj.life>0&&huntDistance(from,obj.cell,size)<=5&&rate(current,'bait')>0);
- const next=cautiousRabbit&&!reactsToBait?from:chooseStep(current);
+ const next=cautiousRabbit&&!current.lesson&&!reactsToBait?from:chooseStep(current);
  current.previous=from;current.position=next;
  current.trail=[...(current.trail??[]),{cell:from,turn:current.turn}].filter(t=>current.turn-t.turn<=6);
  current.footprints=[...new Set(current.trail.map(t=>t.cell))];
@@ -354,7 +394,7 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   text=`저주파 청음 결과: ${bearing}에서 움직임 포착. 지도에서 강조된 ${half}×${half} 구역은 이 턴의 추정 영역입니다. 최대 2턴 동안 참고하세요.`;
   kind='hint';
  }
- const earnedClue=earnHuntTrait(current,next,size);
+ const earnedClue=current.lesson?'':earnHuntTrait(current,next,size);
  if(earnedClue){text+=earnedClue;kind='hint';}
  current.objects=current.objects.map(o=>({...o,life:o.life-1})).filter(o=>o.life>0);
  // Predator escalation is signalled before high-damage failure, never an invisible instant hit.
@@ -368,6 +408,11 @@ export function performHuntAction(raw:HuntState,action:HuntCommand):HuntResult{
   current.outcome='escaped';const penalty=finishPenalty(current);
   current.resultText=`${HUNT_TRAITS[current.species].title} · 추적 기회를 모두 소비했습니다. ${HUNT_TRAITS[current.species].risk}.`;
   return {state:msg(current,current.resultText,'error'),changed:true,won:false,lost:true,penalty};
+ }
+ if(current.lesson){
+  current.lesson={...current.lesson,observing:true};current.fear=Math.min(30,current.fear);
+  current.searchedAt[String(from)]=current.turn;
+  current.searchedAt[String(next)]=current.turn;
  }
  return {state:msg(current,text,kind),changed:true,won:false,lost:false,penalty:nil};
 }

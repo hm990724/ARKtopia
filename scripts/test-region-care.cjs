@@ -17,6 +17,21 @@ for(let seed=0;seed<100;seed++){
  assert.equal(huntTutorialGuide(newHunt('rabbit',seed,false)),null);
 }
 console.log('PASS first capture guide follows actual actions and resumes its trail after saving');
+for(let seed=0;seed<100;seed++){
+ let hunt=performHuntAction(newHunt('rabbit',seed,true),{type:'lesson-start'}).state;
+ for(let step=0;step<45&&hunt.outcome==='playing';step++){
+  const guide=huntTutorialGuide(hunt);
+  if(guide.observe){
+   assert.equal(performHuntAction(hunt,{type:'wait'}).state,hunt,'observation pauses the game');
+   const continued=performHuntAction(hunt,{type:'lesson-next'}).state;
+   assert.equal(continued.turn,hunt.turn);assert.equal(continued.actions,hunt.actions);
+   hunt=continued;
+  }else hunt=performHuntAction(hunt,{type:guide.mode,cell:guide.cell,method:guide.method,clue:guide.clue}).state;
+ }
+ assert.equal(hunt.outcome,'caught');assert.equal(hunt.captureMethod,'cage');
+ assert.deepEqual(hunt.revealed,[true,true,true]);
+}
+console.log('PASS complete device lessons pause for observation and finish with an actual cage capture');
 assert.equal(field.fieldVision('rail',true,true,3),0);
 assert.equal(field.fieldVision('tunnels',true,false),2);
 const rail=field.createField(14,'rail');rail.originFragments={[rail.wildlifeIndex]:5};assert.equal(field.acousticBearing(rail,'fragment').kind,'fragment');assert.equal(field.acousticBearing(rail,'exit').kind,'exit');

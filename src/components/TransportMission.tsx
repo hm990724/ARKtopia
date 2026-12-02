@@ -99,7 +99,7 @@ export default function TransportMission({seed,animal,room,initialContamination,
  },[phase,running,routeSpeed,duration,guided]);
  const transit:Transit={position:0,stability,contamination,power:20,steps:passed,visited:[],log,emergency:stability<=0},q=transportQuality(transit);
  const stabilize=()=>{if(serviceUsed||phase!=='route'||state.current.elapsed<1.5)return;setServiceUsed(true);const prev=state.current,next={...prev,stability:clamp(prev.stability+15),contamination:clamp(prev.contamination-15)};state.current=next;setStability(next.stability);setContamination(next.contamination);setLog('비상 완충 작동 · 안정도 회복 · 오염 일부 차단');};
- return <section className="ark-transport ark-transport-dodge" data-instability={stability<=55?'high':stability<=75?'warning':'stable'} aria-label="격리 이송 작전">
+ return <section className="ark-task ark-transport ark-transport-dodge" data-instability={stability<=55?'high':stability<=75?'warning':'stable'} aria-label="격리 이송 작전">
   <header className="ark-transport-head"><div><small>ARK / CONTAINMENT TRANSIT</small><h3>{animal} · {room} 이송</h3></div>{phase==='route'&&<div className="ark-transport-head-actions"><button type="button" onClick={()=>started?setRunning(v=>!v):onCancel()}>{started?running?'일시정지':'재개':'취소'}</button></div>}</header>
   <div className="ark-transport-vitals">{[['개체 안정도',stability,100],['오염도',contamination,100],['통과 장애물',passed,hazards.current.length],['도킹 진행',Math.min(100,Math.round(elapsed/duration*100)),100]].map(([label,value,max])=><div key={String(label)} data-vital={String(label)}><small>{label}</small><b>{label==='통과 장애물'?`${value}/${max}`:`${value}${label==='도킹 진행'?'%':'/100'}`}</b><meter min={0} max={Number(max)} value={Number(value)}/></div>)}</div>
   {phase==='route'?<><p><b>조종:</b> 마우스를 움직여 캡슐을 좌우·상하로 피하세요. 방향키/WASD도 사용할 수 있습니다. 벽에 부딪히면 안정도가 크게 떨어지고, 포자에 닿으면 오염이 오릅니다.</p>
@@ -112,6 +112,6 @@ export default function TransportMission({seed,animal,room,initialContamination,
     {impact&&<div className="ark-transit-impact" role="alert">{impact}</div>}
    </div><div className="ark-transit-arena-foot"><span>← → ↑ ↓ / WASD</span><span>통과 {passed} · 남은 경로 {Math.max(0,duration-elapsed).toFixed(0)}초</span></div></div>
    <div className="ark-transport-log" role="status">{log}</div><button type="button" disabled={serviceUsed||elapsed<1.5||stability>=100&&contamination===0} onClick={stabilize}>{serviceUsed?'완충 장치 사용 완료':'비상 완충 · 1회'}</button><small>벽 충돌은 캡슐 안정도를 크게 떨어뜨립니다. 낮은 안정도는 최종 구조 판정에 반영됩니다.</small>
-  </>:<><h4>{stability<=0?'비상 수동 이송 전환':'격리실 도킹 완료'}</h4><div className="ark-transport-score"><div>이송 품질 <b>{Math.round(q*100)}%</b></div><div>최종 구조 성공률 <b>{chance(q)}%</b></div></div><div className="ark-transport-log" role="status">{log}</div><button type="button" className="ark-transport-confirm" onClick={()=>{if(finished.current)return;finished.current=true;onFinish(q);}}>격리 이송 결과 확정</button></>}
+  </>:<><h4>{stability<=0?'비상 수동 이송 전환':'격리실 도킹 완료'}</h4><div className="ark-transport-score"><div>이송 품질 <b>{Math.round(q*100)}%</b></div><div>최종 구조 성공률 <b>{chance(q)}%</b></div></div><div className="ark-transport-log" role="status">{log}</div><button type="button" data-action="primary" className="ark-transport-confirm" onClick={()=>{if(finished.current)return;finished.current=true;onFinish(q);}}>격리 이송 결과 확정</button></>}
  </section>
 }

@@ -23,11 +23,16 @@ export type SecurityIncident={animalId:AnimalId;status:SecurityStatus;camera:Cam
 export type SecurityState={incident:SecurityIncident|null; lastIncidentDay:number;lastScanDay:number; resolved:number; escapedIds:AnimalId[]; history:{day:number;title:string;detail:string}[];cctvOfflineUntilDay?:number;watchPlan?:{day:number;response:import('./night-watch').WatchResponse};lastWatch?:import('./night-watch').WatchReport};
 export const initialSecurity=():SecurityState=>({incident:null,lastIncidentDay:0,lastScanDay:0,resolved:0,escapedIds:[],history:[]});
 export function isCctvOperational(s:V10):boolean{
- return !!s.facilities?.cctv&&firstCarePhase(s)!=='connect-camera'&&(s.security?.cctvOfflineUntilDay??0)<s.day&&isFacilityPowered(s,'cctv');
+ return !!s.facilities?.cctv&&s.power>20&&firstCarePhase(s)!=='connect-camera'&&(s.security?.cctvOfflineUntilDay??0)<s.day&&isFacilityPowered(s,'cctv');
+}
+export function applyCctvBattery(s:V10):V10{
+ if(s.phase!=='day'||s.run||!s.facilities.cctv||s.electricCells<1||s.power>=100)return s;
+ const n=structuredClone(s);n.electricCells--;n.power=cap(n.power+30);
+ trace(n,'감시망 예비 전원',`예비 전지 1개 사용 · 시설 전력 +${n.power-s.power}%p`,'good');return n;
 }
 export function restoreCctvPower(s:V10):V10{
  const lesson=firstCarePhase(s)==='connect-camera';
- if(!s.facilities.cctv||isCctvOperational(s)||s.phase!=='day'||s.run||s.pending||s.pendingIncident||s.power<15||s.eve<15)return s;
+ if(!s.facilities.cctv||isCctvOperational(s)||s.phase!=='day'||s.run||s.pending||s.power<24)return s;
  const n=structuredClone(s);
  n.power-=3;
  n.security.cctvOfflineUntilDay=undefined;

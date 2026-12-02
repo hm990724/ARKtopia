@@ -64,14 +64,14 @@ test('night wiring wrong test costs resources and solved topology changes saved 
  expect((await state(page)).power).toBe(expected.powerAfter-expected.facilityDispatch.spent);
  await page.reload();expect((await state(page)).ap).toBe(4);
 });
-test('manual power uses three lever pulls and settles its cost once',async({page})=>{
+test('manual power requires repeated lever inputs and settles its cost once',async({page})=>{
  const s=beginGame('medic','generator');s.tutorialStep=9;s.encounters=1;s.day=6;s.power=35;
  s.onboardingSeen=['field-map','first-sortie','first-capture','base-work'];
  await seed(page,s);await page.getByRole('button',{name:/수동 발전/}).click();
  const task=page.getByRole('dialog',{name:'긴급 작업'});
  const confirm=task.getByRole('button',{name:/전력 연결 · 결과 확인/});
  await expect(confirm).toBeDisabled();
- for(let i=0;i<3;i++)await task.getByRole('button',{name:'발전 레버 당기기'}).click();
+ for(let i=0;i<16;i++)await task.getByRole('button',{name:'발전 레버 당기기'}).click();
  expect((await state(page)).ap).toBe(s.ap);
  await confirm.click();
  await expect.poll(async()=> (await state(page)).ap).toBe(s.ap-1);
@@ -174,10 +174,19 @@ for(const width of [1280,390])test(`first field render explains movement before 
  await expect(lesson.getByRole('img',{name:'EVE'})).toBeVisible();
  await expect(lesson).toContainText('선택해 보세요');
  for(const [control,next] of [['field-pace-quiet','걷기'],['field-pace-walk','달리기'],['field-pace-run','생체 청음']]){
+  const beforeScroll=await page.evaluate(()=>window.scrollY);
   await page.locator(`[data-tour="${control}"]`).click();
   await page.locator('[data-tour="field-move"]').click();
+  await expect(lesson).toContainText('확인했습니다');
+  const paused=await state(page);
+  expect(paused.field.tutorialStep).toMatch(/move-.*-result/);
+  expect(await page.evaluate(()=>window.scrollY)).toBe(beforeScroll);
+  await page.keyboard.press('ArrowRight');
+  expect((await state(page)).field.position).toBe(paused.field.position);
+  await page.locator('.v61-tour-eve').getByRole('button',{name:'확인했습니다 · 다음 실습'}).click();
   await expect(lesson).toContainText(next);
  }
+ await page.screenshot({path:`test-results/tutorial-movement-${width}.png`});
 });
 test('field map decodes the crate and the animated spore art',async({page})=>{
  let s=beginGame('medic','generator');s.day=6;s.tutorialStep=9;
@@ -304,15 +313,29 @@ test('a legacy archive signal plays and preserves its fake-signal outcome',async
 });
 async function captureRabbitFromClues(page){
  if((await state(page)).capture?.hunt.tutorial){
-  await page.locator('[data-tour="hunt-listen"]').click();
-  await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 지나간 자리 조사')).toBeVisible();
-  if(await page.locator('[data-tour="hunt-trail"]').getAttribute('data-hunt-cell')===null)await page.locator('[data-tour="hunt-trail"]').click();
-  await page.locator('[data-tour="hunt-trail"][data-hunt-cell]').click();
-  await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 도망간 방향 좇기')).toBeVisible();
-  await page.locator('[data-tour="hunt-escape"]').click();
-  await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 그물 던지기')).toBeVisible();
-  await page.locator('[data-tour="hunt-capture"]').click();
-  await page.locator('[data-tour="hunt-capture"][data-hunt-cell]').click();
+  const {huntTutorialGuide}=require('../src/lib/hidden-hunt.ts');
+  for(let i=0;i<36&&(await state(page)).capture?.hunt;i++){
+   const before=(await state(page)).capture.hunt;
+   const guide=huntTutorialGuide(before);
+   await expect(page.getByLabel('EVE 튜토리얼: '+guide.title)).toBeVisible();
+   if(guide.observe){
+    await expect(page.locator('[data-tour="hunt-observe"]')).toBeInViewport();
+    if(before.lesson?.step===0){
+     await page.getByRole('button',{name:'튜토리얼 화면 강조 닫기'}).click();
+     await page.getByRole('button',{name:'EVE 실습 안내 다시 보기'}).click();
+     expect((await state(page)).capture.hunt.turn).toBe(before.turn);
+    }
+    const scroll=await page.evaluate(()=>window.scrollY);
+    await page.locator('.v61-tour-script').getByRole('button',{name:'관찰 완료 · 다음 실습'}).click();
+    expect((await state(page)).capture.hunt.turn).toBe(before.turn);
+    expect(await page.evaluate(()=>window.scrollY)).toBe(scroll);
+   }else {
+    const target=page.locator('[data-tour="'+guide.target+'"]');
+    await expect(target).toHaveCount(1);
+    await target.click();
+   }
+  }
+  expect((await state(page)).pending).toBe('rabbit');
   return;
  }
  await page.getByRole('button',{name:'소리 측정',exact:true}).click();
@@ -336,8 +359,8 @@ async function captureRabbitFromClues(page){
 test('first capture teaches the trail and fleeing direction before the net and shows the rabbit alone',async({page})=>{
  let s=beginGame('medic','generator');s=startRun(s,'garden',['flashlight','filter']);s.tutorialStep=2;s.capture=createCapture('rabbit',true,123);
  await seed(page,s);await page.getByRole('button',{name:'탐사',exact:true}).click();
- await expect(page.getByRole('complementary',{name:'이브 포획 안내'})).toContainText('소리 측정');
- await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 소리로 범위 좁히기')).toBeVisible();
+ await expect(page.locator('.v61-tour-eve')).toContainText('소리 측정');
+ await expect(page.getByLabel('EVE 튜토리얼: 포획 실습 · 소리 측정')).toBeVisible();
  await captureRabbitFromClues(page);
  await expect.poll(async()=> (await state(page)).pending).toBe('rabbit');
  const art=page.locator('.ark-capture-specimen');
@@ -461,6 +484,13 @@ for(const width of [1280,390])test(`clicking to walk keeps the outer field viewp
  await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
  await expect.poll(async()=> (await state(page)).field.position).toBe(start+1);
  expect(await scroll()).toEqual(before);
+ await page.getByRole('button',{name:'새 게임',exact:true}).click();
+ const dialog=page.getByRole('dialog').filter({has:page.getByRole('heading',{name:'새로운 기록을 시작할까요?'})});
+ await expect(dialog).toBeVisible();
+ expect(await scroll()).toEqual(before);
+ await dialog.getByRole('button',{name:'취소',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ expect(await scroll()).toEqual(before);
 });
 test('a quick direction change during a step is carried into the next step',async({page})=>{
  let s=beginGame('medic','generator');
@@ -556,26 +586,12 @@ test('low facility power displays an explicit red unguarded-night warning',async
  await expect(warning).toContainText('무방비로 지나갑니다');
  expect(await warning.evaluate(el=>getComputedStyle(el).borderColor)).toMatch(/rgb\(229, 93, 86\)|rgb\(255, 104, 95\)/);
 });
-test('the first medic explains support and talking updates the bond meter',async({page})=>{
- const {recruitCrew}=require('../src/lib/crew.ts');
- const s=beginGame('medic','generator');
- s.day=3;s.tutorialStep=9;s.onboardingSeen=['base-work','cctv'];s.headquarters.transferred.push('rabbit');
- expect(recruitCrew(s,'rabbit','MEDIC-LESSON')).toBe(true);
- const bond=s.crew.members[0].bond;
- await seed(page,s);
- await page.getByRole('button',{name:'의무관 직원 상세'}).click();
- const guide=page.getByRole('region',{name:'EVE 의무관 안내'});
- await expect(guide).toContainText('출동 준비에서 의무관을 동행');
- await expect(guide).toContainText('의료지원');await expect(guide).toContainText('상담');
- await guide.getByRole('button',{name:'이제 직접 운영하기'}).click();
- await expect.poll(async()=> (await state(page)).onboardingSeen.includes('medic-controls')).toBe(true);
- expect((await state(page)).ap).toBe(s.ap);
- expect((await state(page)).crew.members[0].bond).toBe(bond);
- await page.getByRole('button',{name:'의무관 직원 상세'}).click();
- await expect(guide).toHaveCount(0);
- await page.getByRole('button',{name:'대화',exact:true}).click();
+test('the first medic requires real support practice and talking updates the bond meter',async({page})=>{
+ const {recruitCrew}=require('../src/lib/crew.ts');const s=beginGame('medic','generator');s.day=3;s.tutorialStep=9;s.onboardingSeen=['base-work','cctv'];s.headquarters.transferred.push('rabbit');recruitCrew(s,'rabbit','MEDIC-LESSON');const bond=s.crew.members[0].bond;
+ await seed(page,s);await page.getByRole('button',{name:'의무관 직원 상세'}).click();
+ await expect(page.getByRole('button',{name:'이제 직접 운영하기'})).toBeDisabled();await page.locator('[data-tour=medic-talk]').click();
  await expect.poll(async()=> (await state(page)).crew.members[0].bond).toBeGreaterThan(bond);
- await expect(page.locator('.ark-roster-bond')).toHaveAttribute('title',/신뢰 \d+%/);
+ expect((await state(page)).onboardingSeen).not.toContain('medic-controls');
 });
 async function completeGuidedCalibration(panel){
  const record=panel.getByRole('button',{name:'현재 신호 기록'});
@@ -642,6 +658,7 @@ test('first expedition tutorial reaches a durable rescued rabbit without hidden 
  for(const pace of ['quiet','walk','run']){
   await page.locator(`[data-tour="field-pace-${pace}"]`).click();
   await page.locator('[data-tour="field-move"]').click();
+  await page.locator('.v61-tour-eve').getByRole('button',{name:'확인했습니다 · 다음 실습'}).click();
  }
  for(const kind of ['animal','exit','threat']){
   await page.locator(`[data-tour="field-listen-${kind}"]`).click();
@@ -652,7 +669,17 @@ test('first expedition tutorial reaches a durable rescued rabbit without hidden 
   if(kind==='threat')expect((await state(page)).field.threat).toBeNull();
   await readout.click({timeout:8000});
  }
- for(const target of ['field-light','field-light-result','field-filter','field-filter-result','field-spore-observe','field-spore','field-cache'])await page.locator(`[data-tour="${target}"]`).click({timeout:10000});
+ for(const target of ['field-light','field-filter']){
+  await page.locator(`[data-tour="${target}"]`).click({timeout:10000});
+  await expect(page.locator('[data-tour="field-observation"]')).toHaveCount(1);
+  if(target==='field-light'){
+   await expect(page.locator('.ark-world-viewport')).toHaveAttribute('data-observation','flashlight');
+   await expect(page.locator('.ark-world-viewport')).toHaveAttribute('data-light','true');
+   await page.screenshot({path:'test-results/tutorial-flashlight.png'});
+  }
+  await page.locator('.v61-tour-eve').getByRole('button',{name:'확인했습니다 · 다음 실습'}).click();
+ }
+ for(const target of ['field-spore-observe','field-spore','field-cache'])await page.locator(`[data-tour="${target}"]`).click({timeout:10000});
  await expect.poll(()=>page.locator('.ark-field-event-art img').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
  await expect(page.locator('.ark-field-event-art .ark-event-frame')).toHaveAttribute('src',/field-supply-drill\.webp/);
  const beforeEvent=await state(page);

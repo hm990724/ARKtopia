@@ -23,15 +23,17 @@ function Search({seed,finish}:{seed:number;finish:Finish}){
  <div className={ui.muted}>행 물자 신호 · {[0,1,2,3].map(i=>(i+1)+'행 '+searchSector(board,'row',i)).join(' / ')}</div><div className={ui.muted}>열 물자 신호 · {[0,1,2,3,4].map(i=>String.fromCharCode(65+i)+' '+searchSector(board,'column',i)).join(' / ')}</div>
  <div className={ui.grid}>{board.map((cell,i)=>{const scanned=state.scans.includes(i),picked=state.picks.includes(i),signal=scanned?searchSignal(board,i):null;return <button type="button" key={i} className={[ui.control,ui.cell,picked?(cell==='supply'?ui.good:cell==='hazard'?ui.bad:ui.selected):scanned?ui.selected:''].join(' ')} disabled={done||picked||(state.mode==='scan'&&(scanned||state.scans.length>=SEARCH_SCANS))} aria-label={'구역 '+(i+1)+(picked?' '+(cell==='supply'?'물자':cell==='hazard'?'오염':'빈칸'):signal?' 물자 '+signal.supply+' 오염 '+signal.hazard:' 미확인')} onClick={()=>interact(i)}><b>{String.fromCharCode(65+i%5)}{Math.floor(i/5)+1}</b>{picked?<span>{cell==='supply'?'물자 확보':cell==='hazard'?'오염 노출':'빈 보관함'}</span>:signal?<><span>물자 {signal.supply}</span><span>오염 {signal.hazard}</span></>:<span>· · ·</span>}</button>})}</div>
  <div className={ui.status} role="status">{done?'회수 완료 · 품질 '+Math.round(quality*100)+'%':state.mode==='scan'?'스캔 모드 · 조사한 칸의 주변 신호가 표시됩니다.':'회수 모드 · 선택한 칸의 내용이 공개됩니다. 오염은 회수 품질을 감소시킵니다.'}</div>
- <button className={ui.control} disabled={!done} onClick={()=>finish(quality)}>회수 결과 확정</button><small className={ui.muted}>AP 1 · 전지 16 · 회수 품질에 따라 기존 물자/감염 정산</small></>;
+ <button className={ui.control} data-action="primary" disabled={!done} onClick={()=>finish(quality)}>회수 결과 확정</button><small className={ui.muted}>AP 1 · 전지 16 · 회수 품질에 따라 기존 물자/감염 정산</small></>;
 }
 function Crank({finish}:{finish:Finish}){
  const [turns,setTurns]=useState(0);
+ const target=16;
  return <>
- <p>레버를 세 번 당겨 발전기를 돌리세요.</p>
- <Meter name="충전" value={turns} max={3}/>
- <button className={ui.control} type="button" disabled={turns===3} onClick={()=>setTurns(value=>Math.min(3,value+1))}>발전 레버 당기기</button>
- <button className={ui.control} type="button" disabled={turns!==3} onClick={()=>finish(1)}>전력 연결 · 결과 확인</button>
+ <p>레버를 연속해서 눌러 발전기를 충전하세요. 충전이 끝나면 전력을 연결할 수 있습니다.</p>
+ <Meter name="충전" value={turns} max={target}/>
+ <div className="ark-crank-cells" aria-hidden="true">{Array.from({length:8},(_,i)=><i key={i} data-charged={turns>i*2}/>)}</div>
+ <button className={ui.control+' ark-crank-lever'} type="button" aria-label="발전 레버 당기기" disabled={turns===target} onClick={()=>setTurns(value=>Math.min(target,value+1))}>{turns===target?'충전 완료':`레버 연타 · ${turns} / ${target}`}</button>
+ <button className={ui.control} type="button" data-action="primary" disabled={turns!==target} onClick={()=>finish(1)}>전력 연결 · 결과 확인</button>
  <small className={ui.muted}>AP 1 · 정신력 14 · 시설 전력 회복</small>
  </>;
 }
@@ -46,11 +48,11 @@ function Decontam({seed,finish}:{seed:number;finish:Finish}){
  <div className={ui.readouts}><Meter name="사용 압력" value={used} max={FLOW_CAPACITY}/><Meter name="정화 단계" value={s.round} max={targets.length}/></div>
  {names.map((name,i)=><div className={ui.valve} key={name}><div><b>{name}{i===critical?' · 우선 보호':''}</b><div className={ui.muted}>필요 {target[i]} / 배정 {s.allocation[i]}</div></div><div className={ui.gauge}><i className={s.allocation[i]>target[i]?ui.hot:undefined} style={{width:s.allocation[i]/5*100+'%'}}/></div><div className={ui.actions}><button className={ui.control} aria-label={name+' 압력 감소'} disabled={done||s.allocation[i]===0} onClick={()=>setS(old=>({...old,allocation:adjustFlow(old.allocation,i,-1)}))}>−</button><button className={ui.control} aria-label={name+' 압력 증가'} disabled={done||used>=FLOW_CAPACITY||s.allocation[i]>=5} onClick={()=>setS(old=>({...old,allocation:adjustFlow(old.allocation,i,1)}))}>+</button></div></div>)}
  <div className={ui.status} role="status">{done?'최종 정화 품질 '+Math.round(quality*100)+'%':'예상 정화 효율 '+Math.round(flowScore(s.allocation,target,critical)*100)+'% · 남은 압력 '+(FLOW_CAPACITY-used)}</div>
- {done?<button className={ui.control} onClick={()=>finish(quality)}>제독 결과 확정</button>:<button className={ui.control} onClick={()=>setS(old=>old.round>=targets.length?old:{round:old.round+1,allocation:old.allocation,scores:[...old.scores,flowScore(old.allocation,targets[old.round],(seed+old.round)%3)]})}>현재 배분으로 정화 실행</button>}
+ {done?<button className={ui.control} data-action="primary" onClick={()=>finish(quality)}>제독 결과 확정</button>:<button className={ui.control} data-action="primary" onClick={()=>setS(old=>old.round>=targets.length?old:{round:old.round+1,allocation:old.allocation,scores:[...old.scores,flowScore(old.allocation,targets[old.round],(seed+old.round)%3)]})}>현재 배분으로 정화 실행</button>}
  <small className={ui.muted}>AP 1 · 필터 1 · 감염 -6~26</small></>;
 }
 export default function EmergencyTask({kind,day,serial,onClose,onFinish}:{kind:EmergencyKind;day:number;serial:number;onClose:()=>void;onFinish:Finish}){
  const finished=useRef(false),seed=day*7919+serial*173;
  function finish(q:number){if(finished.current)return;finished.current=true;onFinish(q);}
- return <section className="v10-modal ark-emergency-modal"><div className={ui.console}><header className={ui.head}><div><span className={ui.kicker}>ARK / MANUAL OPERATIONS</span><h2>{titles[kind]}</h2></div><button className={ui.control} onClick={onClose}>취소</button></header>{kind==='handsearch'?<Search seed={seed} finish={finish}/>:kind==='crank'?<Crank finish={finish}/>:<Decontam seed={seed} finish={finish}/>}</div></section>;
+ return <section className="v10-modal ark-task ark-emergency-modal"><div className={ui.console}><header className={ui.head}><div><span className={ui.kicker}>ARK / MANUAL OPERATIONS</span><h2>{titles[kind]}</h2></div><button className={ui.control} onClick={onClose}>취소</button></header>{kind==='handsearch'?<Search seed={seed} finish={finish}/>:kind==='crank'?<Crank finish={finish}/>:<Decontam seed={seed} finish={finish}/>}</div></section>;
 }

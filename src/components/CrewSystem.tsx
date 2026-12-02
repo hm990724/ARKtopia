@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Radio,HeartPulse,Brain,ChevronRight,ShieldAlert,Lock,BookOpen} from 'lucide-react';
-import {CREW_IDS,CREW_PROFILES,CREW_LOSS_EFFECTS,medicGuidePending,type CrewId} from '@/lib/crew';
+import {CREW_IDS,CREW_PROFILES,CREW_LOSS_EFFECTS,medicGuidePending,medicPracticeStage,type CrewId} from '@/lib/crew';
 import type {V10} from '@/lib/game-v10';
 import {staffCondition,staffStatusPortrait,staffDialogueArtworkCandidates,type PortraitMood} from '@/lib/character-art';
 import {cinematicArtworkCandidates} from '@/lib/cinematic-art';
@@ -104,11 +104,14 @@ export function CinematicScene({kind,onFinish}:{kind:CinematicKind;onFinish:()=>
   </div>
  </div>,document.body);
 }
-export function CrewRoster({state,onTalk,onTreat,onReplayArrival,onFinishMedicGuide}:{state:V10;onSupport:(id:CrewId)=>void;onTalk:(id:CrewId)=>void;onTreat:(id:CrewId,kind:'medical'|'counsel')=>void;onReplayArrival?:(id:CrewId)=>void;onFinishMedicGuide:()=>void}){
+export function CrewRoster({state,onTalk,onTreat,onReplayArrival,onFinishMedicGuide,onGuideOpenChange}:{state:V10;onSupport:(id:CrewId)=>void;onTalk:(id:CrewId)=>void;onTreat:(id:CrewId,kind:'medical'|'counsel')=>void;onReplayArrival?:(id:CrewId)=>void;onFinishMedicGuide:()=>void;onGuideOpenChange?:(open:boolean)=>void}){
  const [selected,setSelected]=useState<CrewId|null>(null);
  const [rosterOpen,setRosterOpen]=useState(false);
  const crew=state.crew;
  const training=medicGuidePending(state);
+ const practiceStage=medicPracticeStage(state);
+ const guideOpenChange=useRef(onGuideOpenChange);guideOpenChange.current=onGuideOpenChange;
+ useEffect(()=>{guideOpenChange.current?.(training&&selected==='rabbit');return()=>guideOpenChange.current?.(false)},[training,selected]);
  const expanded=rosterOpen||!!training;
  const selectedMember=crew?.members.find(m=>m.id===selected);
  const retired=crew?.retired??[];
@@ -137,19 +140,13 @@ export function CrewRoster({state,onTalk,onTreat,onReplayArrival,onFinishMedicGu
       {selectedMember.mind<=28&&<div className="v45-roster-warning"><ShieldAlert size={13}/> 위험 상태 · 조속한 안정 조치가 필요합니다.</div>}
       {training&&selected==='rabbit'&&<section className="ark-medic-guide" aria-label="EVE 의무관 안내">
        <b>EVE · 의무관과 함께 일하기</b>
-       <dl>
-        <div><dt>대화</dt><dd>직원의 이야기를 듣고 신뢰를 쌓습니다. 신뢰가 높아지면 동행 지원의 부담이 줄어듭니다.</dd></div>
-        <div><dt>의료지원</dt><dd>직원의 정신 안정과 신체 안정을 회복하는 처치입니다. 행동력과 의약품이 필요합니다.</dd></div>
-        <div><dt>상담</dt><dd>직원이 불안할 때 정신력을 회복하고 신뢰를 쌓습니다. 행동력과 식량이 필요합니다.</dd></div>
-        <div><dt>탐사 동행</dt><dd>출동 준비에서 의무관을 동행시킬 수 있습니다. 교전 중 동행 지원을 요청하면 관리자 정신력을 회복합니다.</dd></div>
-       </dl>
-       <p>여기까지가 첫 실습입니다. 이제 상황을 보고 필요한 행동을 직접 선택하세요.</p>
-       <button type="button" className="v10-primary" onClick={()=>{setSelected(null);onFinishMedicGuide()}}>이제 직접 운영하기</button>
+       <p>{practiceStage==='talk'?'노란 대화 버튼을 눌러 의무관과 이야기해 보세요. 대화 후 신뢰가 어떻게 바뀌는지 확인합니다.':practiceStage==='medical'?'이번에는 의료지원을 눌러 직접 신호를 조절하세요. 앞에서 해본 조율 방식으로 네 채널을 맞추면 치료가 완료됩니다.':practiceStage==='counsel'?'상담을 눌러 의무관의 정신 상태와 신뢰가 회복되는 것을 확인하세요.':'직원 지원 실습을 마쳤습니다. 출동 준비에서 의무관을 동행시킬 수 있고, 전투 중 지원을 요청할 수 있습니다. 이제 직접 판단해 운영하세요.'}</p><div className="ark-medic-practice-progress">{['대화','의료지원','상담'].map((label,i)=><span key={label} data-done={i<['talk','medical','counsel','complete'].indexOf(practiceStage)}>{label}</span>)}</div>
+       <button type="button" className="v10-primary" data-tour={training&&practiceStage==='complete'?'medic-finish':undefined} disabled={practiceStage!=='complete'} onClick={()=>{setSelected(null);onFinishMedicGuide()}}>이제 직접 운영하기</button>
       </section>}
       <div className="v67-staff-action-grid ark-staff-three-actions">
-       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||(selectedMember.lastSpokenDay!==state.day&&(state.ap<1||state.food<1))} onClick={()=>{setSelected(null);onTalk(selected)}}><BookOpen size={16}/> 대화</button>
-       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.medicine<1||selectedMember.lastCareDay===state.day} onClick={()=>{setSelected(null);onTreat(selected,'medical')}}><HeartPulse size={16}/> 의료지원</button>
-       <button type="button" disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.food<1||selectedMember.lastCounselDay===state.day} onClick={()=>onTreat(selected,'counsel')}><Brain size={16}/> 상담</button>
+       <button type="button" data-tour={training&&practiceStage==='talk'?'medic-talk':undefined} disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||(selectedMember.lastSpokenDay!==state.day&&(state.ap<1||state.food<1))} onClick={()=>{setSelected(null);onTalk(selected)}}><BookOpen size={16}/> 대화</button>
+       <button type="button" data-tour={training&&practiceStage==='medical'?'medic-medical':undefined} disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.medicine<1||selectedMember.lastCareDay===state.day} onClick={()=>{setSelected(null);onTreat(selected,'medical')}}><HeartPulse size={16}/> 의료지원</button>
+       <button type="button" data-tour={training&&practiceStage==='counsel'?'medic-counsel':undefined} disabled={!!state.run||!!state.pendingIncident||!!state.crew?.pendingTermination||selectedMember.mind<=0||state.ap<1||state.food<1||selectedMember.lastCounselDay===state.day} onClick={()=>onTreat(selected,'counsel')}><Brain size={16}/> 상담</button>
       </div>
       <p className="ark-bond-perk">{selectedMember.bond>=100?'완전한 신뢰 · 직무 지원 강화 / 지원 피로 없음':selectedMember.bond>=70?'신뢰 관계 · 지원 피로 감소':'신뢰를 쌓으면 직무 지원과 안정성이 강화됩니다.'}</p>{selectedMember.lastCounselDay===state.day&&state.lastOutcome.includes('상담 완료')&&<small role="status" className="v71-staff-trust">{state.lastOutcome}</small>}{onReplayArrival&&<button type="button" className="v67-staff-replay" onClick={()=>{setSelected(null);onReplayArrival(selected)}}>도착 장면 다시 보기 <ChevronRight size={15}/></button>}
      </div>

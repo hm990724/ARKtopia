@@ -1,0 +1,28 @@
+.ark-camera-power-tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.ark-camera-power-tools button { display:grid; gap:5px; padding:10px!important; background:#23353e; border:1px solid #536d74; border-radius:6px; text-align:left; }
+.ark-camera-power-tools small { color:#b2c9cf; font-size:11px; }
+.cctv-control .ark-camera-reconnect>small { color:#eac28d; }
+.cctv-live-stage .ark-cctv-signal-noise { position:absolute; inset:0; z-index:3; pointer-events:none; background:repeating-linear-gradient(0deg,transparent 0 3px,#b3dace08 4px 5px); mix-blend-mode:screen; animation:camera-signal-drift 7s linear infinite; }
+.cctv-live-stage .ark-cctv-signal-noise::before { content:""; position:absolute; inset:0; background:linear-gradient(transparent 46%,#b6e6d41c 49%,transparent 51%); animation:camera-tracking-roll 11s linear infinite; }
+.cctv-live-stage.signal-off .ark-cctv-signal-noise { opacity:.32; background:repeating-linear-gradient(125deg,#adc3c80c 0 1px,transparent 1px 3px); }
+.cctv-forensics .v69-cctv-point { min-height:96px; padding:14px 12px; align-items:center; gap:6px; border:1px solid #4f646f; border-radius:6px; background:#1c2b36; }
+.cctv-forensics .ark-cctv-point-copy { flex:1; gap:6px; }
+.cctv-forensics .ark-cctv-point-copy b { font-size:15px; color:#e6f0ed; }
+.cctv-forensics .ark-cctv-point-copy small { font-size:12px; line-height:1.45; color:#afc7cd; }
+.cctv-forensics .v69-cctv-point.has-trace { background:#343a30; border-color:#b79e68; }
+.cctv-forensics .cctv-quadrant-index { position:static; width:auto; height:auto; padding:5px 7px; flex:none; border-radius:4px; font:11px monospace; color:#b8c9ce; border:1px solid #49606d; }
+.cctv-forensics .has-trace .cctv-quadrant-index { color:#ffe1a4; border-color:#aa905a; }
+.ark-crank-cells { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:6px; }
+.ark-crank-cells i { height:16px; background:#27343e; border:1px solid #425762; border-radius:3px; transition:background-color .16s,box-shadow .16s; }
+.ark-crank-cells i[data-charged=true] { background:#8acdb5; border-color:#b4e7d2; box-shadow:0 0 10px #89cfb54a; }
+.ark-crank-lever:active:not(:disabled) { background:#3a6159!important; box-shadow:inset 0 0 18px #92dcc52a; }
+.ark-medic-practice-progress { display:flex; gap:6px; margin:12px 0; }
+.ark-medic-practice-progress span { padding:5px 8px; border:1px solid #625b50; border-radius:4px; color:#c6bca8; }
+.ark-medic-practice-progress [data-done=true] { background:#2b493e; border-color:#85b79e; color:#d7f0df; }
+.v71-click-layer>span { width:24px; height:24px; border-radius:50%; border:1px solid #d6e9df88; animation:command-input-ripple .28s ease-out both; }
+.v71-click-layer>span i { display:none; }
+@keyframes camera-signal-drift { 0%,93%,100% { opacity:.38; transform:none; } 94% { opacity:.75; transform:translateX(1px); } 96% { opacity:.28; transform:translateX(-1px); } }
+@keyframes camera-tracking-roll { from { transform:translateY(-100%); } to { transform:translateY(100%); } }
+@keyframes command-input-ripple { from { opacity:.6; transform:scale(.4); } to { opacity:0; transform:scale(1.25); } }
+@media(max-width:600px) { .cctv-forensics .v69-cctv-point { padding:10px; min-height:92px; } .cctv-forensics .ark-cctv-point-copy b { font-size:13px; } }
+@media(prefers-reduced-motion:reduce) { .cctv-live-stage .ark-cctv-signal-noise,.cctv-live-stage .ark-cctv-signal-noise::before { animation:none; } .ark-crank-cells i { transition:none; } }

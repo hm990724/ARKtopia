@@ -1,0 +1,148 @@
+/* Shared interaction language for the command deck and its playable instruments. */
+:root {
+  --ui-surface: #181c26;
+  --ui-raised: #222936;
+  --ui-well: #101720;
+  --ui-line: #3b4755;
+  --ui-ink: #edf3f1;
+  --ui-muted: #abb9c3;
+  --ui-accent: #9cddc8;
+  --ui-warning: #edc38b;
+}
+
+.v10-shell { color: var(--ui-ink); }
+.v10-shell :is(button,input,select),.ark-task :is(button,input,select) { -webkit-tap-highlight-color: transparent; }
+.v10-shell button:not(:disabled),.ark-task button:not(:disabled) { transition: background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease; }
+.v10-shell :is(button,input,select):focus-visible,.ark-task :is(button,input,select):focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+.v10-shell :is(.section-title,.base-actions,.v90-upgrade-workbench,.v60-night-choices) { gap: 12px; }
+.v10-shell .v10-top { border-color: var(--ui-line); background: #14151eeF; }
+.v10-main[data-page] .ark-nav-pages>button { border-color: transparent; background: transparent; color: #b7bdc9; }
+.v10-main[data-page] .ark-nav-pages>button:hover:not(:disabled) { background: #252c37; border-color: #495463; filter: none; }
+.v10-main[data-page] .ark-nav-pages>button[aria-current=page] { border-color: #51786f; background: #233b37; color: #d7f5e9; }
+.v10-shell :is(.base-actions,.v90-upgrade-workbench,.v90-supply-grid) button { border-radius: 7px; }
+.v10-shell .v10-primary { border-radius: 6px; background: #674157; border-color: #aa748e; box-shadow: inset 0 1px #e9bdd11a; }
+.v10-shell .v10-primary:hover:not(:disabled) { background: #7b4b66; border-color: #d39ab8; filter: none; }
+.v10-shell .vbar { height: 7px; border: 0; background: #10151e; border-radius: 3px; }
+.v10-shell .vbar>span { border-radius: inherit; }
+.ark-battle-shade .ark-battle,.ark-battle-intro-shade .ark-battle-intro { width:100%!important; min-width:0!important; }
+.ark-battle-shade .ark-battle { grid-template-columns:minmax(0,1fr); }
+.v10-shell :is(.v10-modal,.ark-night-wire-modal,.ark-recall-card) { scrollbar-width: thin; scrollbar-color: #536773 #141c25; overscroll-behavior: contain; }
+.v10-modal-shade { padding: clamp(10px,2vw,24px); }
+.v10-modal-shade>.v10-modal:not(.protocol-modal,.night-modal,.ark-recovery-modal) { border: 1px solid #52616f; border-radius: 12px; background: var(--ui-surface); box-shadow: 0 24px 80px #0009; }
+.v10-modal-shade .modal-x { border: 1px solid #46515e; border-radius: 5px; background: #222834; }
+.v71-field :is(.v33-side-console,.v44-specimen-column) { border-color:#3b4c55; background:#181e28; }
+.v71-field :is(.v33-tool,.ark-field-controls button,.ark-acoustic-actions button,.ark-method-picker button,.ark-capture-side-tools>button) { border-radius:5px; border-color:#4d6269; background:#25333d; }
+.v71-field :is(.ark-field-controls,.ark-acoustic-actions,.ark-method-picker) button[aria-pressed=true] { border-color:#9bcbb9; background:#2b4840; color:#e2f4e9; box-shadow:inset 0 -2px #9bcbb9; }
+.v71-field :is(.ark-field-controls,.ark-acoustic-actions,.ark-method-picker) button:active { transform:none; }
+.v71-field .v62-map-choice-card { border:1px solid #65727b; border-radius:10px; padding:clamp(16px,2vw,24px); background:#1b202c; }
+.v71-field .v62-map-choice-card>h3 { margin-block:6px 10px; }
+.v71-field .v62-map-choice-card>p { color:#c1cdd3; line-height:1.65; }
+.v71-field .ark-field-event-options { gap:8px; }
+.v71-field .ark-field-event-options>button { border:1px solid #4e616c; border-radius:6px; background:#23333d; color:#e2ecea; padding:12px; }
+.v71-field .ark-field-event-options>button:hover:not(:disabled) { background:#2e454b; border-color:#a1c9bb; filter:none; }
+.v71-field .ark-field-event-options>.ark-pass-event { background:transparent; border-color:#424b59; color:#b3bec8; }
+
+.ark-task {
+  --task-line: var(--ui-line);
+  --task-ink: var(--ui-ink);
+  --task-muted: var(--ui-muted);
+  --task-accent: var(--ui-accent);
+  color: var(--task-ink);
+  font-size: 14px;
+  line-height: 1.55;
+  text-align: start;
+  min-width: 0;
+  scroll-padding-block: 16px 82px;
+  scrollbar-width: thin;
+  scrollbar-color: #546978 var(--ui-well);
+}
+.ark-task :is(h2,h3,h4) { color: var(--task-ink); overflow-wrap: anywhere; }
+.ark-task>p,.ark-task>div>p { color: #bbc9d0; line-height: 1.65; }
+.ark-task>header,.ark-task-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--task-line); }
+.ark-task>header :is(small,span):first-child,.ark-task-head small { color: #98b9bb; font-size: 10px; letter-spacing: .09em; }
+.ark-task>header :is(h3,h4),.ark-task-head h3 { margin-top: 5px; font-size: clamp(19px,2.2vw,24px); }
+.ark-task .ark-task-badge { flex: 0 0 auto; padding: 6px 10px; border: 1px solid #4b6665; border-radius: 5px; background: #203633; color: #c8eddf; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ark-task button { border-radius: 6px; line-height: 1.45; touch-action: manipulation; }
+.ark-task button:disabled { cursor: not-allowed; }
+.ark-task button:not(:disabled):hover { filter: none; }
+.ark-task :is(.ark-task-actions,.wiring-footer,.operation-actions) button,
+.ark-task :is(.ark-recall-action-submit,.ark-radio-record) { min-height: 44px; padding: 10px 16px; border: 1px solid #4c5c6b; background: #252d39; color: #d6e1e6; }
+.ark-task .ark-task-actions { position:sticky; bottom:-1px; z-index:2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-block: 14px 2px; border-top: 1px solid var(--task-line); background:#1b242e; }
+.ark-task .ark-task-actions>button { flex: 0 1 auto; }
+.ark-task button[data-action=primary],.ark-task .ark-recall-action-submit { background: #315b51!important; border: 1px solid #83bda9!important; color: #e0f9ec!important; font-weight: 700; }
+.ark-task button[data-action=primary]:hover:not(:disabled),.ark-task .ark-recall-action-submit:hover:not(:disabled) { background: #3c7062!important; border-color: #bae6ce!important; }
+.ark-task button[data-action=primary]:disabled { background: #273730!important; border-color: #485a54!important; color: #93a69d!important; opacity: 1; box-shadow: none; }
+.ark-task :is(meter,progress) { display: block; width: 100%; height: 7px; border: 0; border-radius: 3px; overflow: hidden; background: #101720; accent-color: #9cddc8; }
+.ark-task meter::-webkit-meter-bar { background: #101720; border: 0; border-radius: 3px; }
+.ark-task meter::-webkit-meter-optimum-value { background: #9cddc8; border-radius: 3px; transition: width .25s ease; }
+.ark-task meter::-moz-meter-bar { background: #9cddc8; }
+.ark-task input[type=range] { width: 100%; min-width: 0; height: 30px; margin: 4px 0; accent-color: var(--task-accent); cursor: ew-resize; }
+.ark-task input[type=range]::-webkit-slider-thumb { cursor: grab; }
+.ark-task input[type=range]:active::-webkit-slider-thumb { cursor: grabbing; }
+.ark-task :is(.ark-neural-note,.ark-wire-status,.ark-transport-log) { margin: 0; padding: 11px 13px; border: 1px solid #3d525c; border-inline-start: 3px solid #86bba9; border-radius: 5px; background: #17262d; color: #c7ded8; line-height: 1.55; font-size: 13px; }
+.ark-task .ark-task-steps { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 5px; }
+.ark-task-steps i { height: 5px; border-radius: 2px; background: #34424d; transition: background-color .2s ease; }
+.ark-task-steps i[data-done=true] { background: #a0d9bf; }
+.ark-instrument-shade { position:fixed; inset:0; z-index:5000; display:grid; place-items:center; padding:16px; background:#070c16cf; backdrop-filter:blur(5px); outline:none; }
+.ark-instrument-shade>.ark-task { width:min(740px,100%); max-height:calc(100dvh - 32px); overflow:auto; padding:clamp(16px,2.5vw,26px); border:1px solid #526875; border-radius:12px; background:#1b252f; box-shadow:0 24px 80px #0009; }
+
+.ark-task.ark-night-wire-modal,.ark-neural-shade>.ark-task.ark-neural-puzzle,.ark-task.wiring-panel { width: min(720px,100%); padding: clamp(16px,2.5vw,26px); border: 1px solid #526875; border-radius: 12px; background: linear-gradient(150deg,#1c2932,#1a1d29 75%); gap: 16px; max-height: calc(100dvh - 32px); box-shadow: 0 24px 80px #0009; }
+.ark-task .ark-patch-board { gap: 12px; padding: 16px 12px; border: 1px solid #3e5260; border-radius: 8px; background: #101b25; }
+.ark-task .ark-wire-inputs button { min-height: 48px; padding: 10px 12px; border: 1px solid #485e6b; background: #202e38; font-size: 13px; gap: 8px; }
+.ark-task .ark-wire-inputs button[aria-pressed=true] { border-color: #d6b37c; background: #483f2c; box-shadow: inset 0 0 0 1px #d6b37c; }
+.ark-task .ark-wire-inputs button[data-connected=true]:disabled { opacity: 1; background: #213b33; border-color: #5d8272; color: #bfddca; }
+.ark-task .ark-wire-inputs button[data-connected=true]::after { content: '✓'; margin-inline-start: auto; color: #bcdfc9; }
+.ark-task .wiring-grid { width: min(100%,336px); gap: 5px; padding: 10px; border: 1px solid #394c58; border-radius: 8px; background: #0c1520; }
+.ark-task .wiring-grid button { border-radius: 4px; }
+.ark-task .wiring-telemetry,.ark-task .ark-recall-meters { padding: 10px 12px; border: 1px solid #3c505a; border-radius: 6px; background: #14232c; font-variant-numeric: tabular-nums; }
+.ark-task .wiring-footer { padding-top: 12px; border-top: 1px solid var(--task-line); gap: 12px; }
+
+.ark-calibration .ark-calibration-controls { gap: 16px; align-items: stretch; }
+.ark-calibration .ark-task-scope { padding: 12px; border: 1px solid #405864; border-radius: 7px; background: #101b25; }
+.ark-task-scope-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: #acbbc6; font-size: 11px; }
+.ark-task-scope-head output { color: #a6e4cd; font-size: 27px; font-weight: 650; font-variant-numeric: tabular-nums; line-height: 1; }
+.ark-task-scope-head output small { font-size: 12px; margin-inline-start: 2px; }
+.ark-calibration[data-quality=tuning] .ark-task-scope-head output { color:var(--ui-warning); }
+.ark-task.ark-neural-puzzle .ark-neural-console { gap: 16px; padding: 14px; border: 1px solid #425967; border-radius: 8px; background: #111c27; }
+.ark-task .ark-neural-sliders { gap: 16px; align-content: center; }
+.ark-task .ark-neural-sliders label { padding: 8px 10px; border-radius: 6px; background: #202d38; }
+.ark-task .ark-neural-sliders label>span { gap: 12px; color: #c6d4da; }
+.ark-task .ark-neural-sliders b { color: #c0ecdb; font-variant-numeric: tabular-nums; }
+.ark-task .ark-neural-quality { padding: 12px; border: 1px solid #3b535b; border-radius: 6px; background: #15272b; }
+.ark-task .ark-neural-quality strong { color: #b6e4ce; font-variant-numeric: tabular-nums; }
+.ark-task .ark-neural-fragments>button { min-height: 82px; padding: 8px; background: #1e2e38; border: 1px solid #526877; }
+.ark-task .ark-neural-fragments>button[aria-pressed=true] { background: #3f3a2d; border-color: #e2bb7f; outline: 1px solid #e2bb7f; }
+.ark-task .operation-reference { padding: 8px; border: 1px dashed #52636b; border-radius: 6px; background: #14212a; }
+.ark-task .operation-reference>div { border: 0; background: transparent; }
+.ark-task .operation-board>button { min-height: 78px; border-radius: 6px; }
+.ark-task .operation-board>button[aria-pressed=true] { outline: 2px solid #e4c08d; background: #393b30; }
+.ark-task.ark-recall-card { border: 1px solid #576b79; border-radius: 12px; background: #1a212d; }
+.ark-task .ark-recall-choice-reference { border-color: #3d4c59; background: #17212b; border-radius: 6px; }
+.ark-task .ark-recall-action-selected { padding: 10px 12px; border-radius: 6px; background: #263a37; color: #c6e7d8; }
+.ark-task.ark-transport { border: 1px solid #536c76; border-radius: 10px; }
+.ark-task .ark-transport-vitals>div { padding: 10px 12px; border: 1px solid #415a64; border-radius: 6px; background: #15242e; }
+.ark-task .ark-transport-vitals b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.ark-task [data-vital=오염도] meter::-webkit-meter-optimum-value { background:#e6a19f; }
+.ark-task [data-vital=오염도] meter::-moz-meter-bar { background:#e6a19f; }
+.ark-task .ark-transit-arena-foot { padding: 8px 12px; color: #bed0d3; }
+.ark-task .ark-transport-confirm { min-height: 46px; border-radius: 6px; }
+.ark-task .ark-transit-start>button { min-height: 44px; padding: 10px 24px; border-radius: 6px; background: #315b51; border: 1px solid #8fbfae; color: #e4f8ee; }
+
+@media(max-width:600px) {
+  .ark-task { font-size: 13px; scroll-padding-bottom: 100px; }
+  .ark-task>header { align-items: flex-start; gap: 9px; }
+  .ark-task .ark-task-badge { padding: 5px 7px; font-size: 11px; }
+  .ark-task .ark-task-actions { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.7fr); }
+  .ark-task .ark-task-actions>button:only-child { grid-column: 1/-1; }
+  .ark-task .ark-task-actions>button { width: 100%; padding: 10px 8px; font-size: 13px; }
+  .ark-task .ark-wire-inputs button { min-height: 46px; padding: 8px 6px; font-size: 11px; gap: 5px; }
+  .ark-task .ark-patch-board { gap: 7px; padding: 10px 8px; }
+  .ark-task .ark-wire-inputs button[data-connected=true]::after { margin-inline-start: 0; }
+  .ark-task .ark-neural-fragments>button { min-height: 70px; padding: 4px; font-size: 11px; }
+  .ark-task .ark-transport-vitals>div { padding: 8px; }
+  .ark-task .ark-transport-vitals b { font-size: 18px; }
+  .ark-task .ark-neural-console { grid-template-columns: minmax(0,1fr); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .v10-shell button:not(:disabled),.ark-task button:not(:disabled),.ark-task-steps i,.ark-task meter::-webkit-meter-optimum-value { transition: none; }
+}

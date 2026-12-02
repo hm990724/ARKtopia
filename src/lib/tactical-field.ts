@@ -13,7 +13,7 @@ export const FIELD_START=14;
 export const FIELD_EXIT=20;
 export type FieldTile='empty'|'wall'|'track'|'cache'|'hazard'|'signal'|'animal'|'exit';
 export type Pace='quiet'|'normal'|'fast';
-export type FieldTutorialStep='choose-quiet'|'move-quiet'|'choose-walk'|'move-walk'|'choose-run'|'move-run'|'listen-animal'|'listen-animal-result'|'listen-exit'|'listen-exit-result'|'listen-threat'|'listen-threat-result'|'flashlight'|'flashlight-result'|'filter'|'filter-result'|'spore-observe'|'spore'|'cache'|'supply-choice'|'complete';
+export type FieldTutorialStep='choose-quiet'|'move-quiet'|'move-quiet-result'|'choose-walk'|'move-walk'|'move-walk-result'|'choose-run'|'move-run'|'move-run-result'|'listen-animal'|'listen-animal-result'|'listen-exit'|'listen-exit-result'|'listen-threat'|'listen-threat-result'|'flashlight'|'flashlight-result'|'filter'|'filter-result'|'spore-observe'|'spore'|'cache'|'supply-choice'|'complete';
 
 export const fieldListeningLessons=[
  {kind:'animal',step:'listen-animal',result:'listen-animal-result',next:'listen-exit',title:'생체 청음',situation:'풀숲에서 바스락 소리가 나지만 동물은 보이지 않습니다. 이럴 때 생체 청음으로 가까운 생체 신호를 찾으세요.',explain:'민트색 화살표가 가장 가까운 생체 신호의 대략적인 방향을 가리킵니다. 그쪽으로 이동해 흔적을 찾고, 움직인 뒤에는 다시 들어 보세요.'},

@@ -62,7 +62,7 @@ export default function ArkRecallMinigame({id,name,session,onAnswer,onClose}:{id
  useEffect(()=>{submitted.current=false;answerStep.current=session.step},[id,session.step]);
  const submit=(choice:number)=>{if(submitted.current||answerStep.current!==session.step)return;submitted.current=true;onAnswer(choice)};
  return <div className="ark-recall-shade" role="dialog" aria-modal="true" aria-label={`${name} 개체별 기억 재수집`}>
-  <section className="ark-recall-card">
+  <section className="ark-task ark-recall-card">
    <header><div><span>ARK RECALL // SPECIMEN LINK</span><h3>{name} · {mode.title}</h3><p>{mode.instruction}</p></div><button type="button" onClick={onClose} aria-label="기록하고 닫기">기록 저장 · 닫기</button></header>
    <div className="ark-recall-instrument-wrap"><Instrument id={id} step={session.step}/><div className="ark-recall-meters"><span>신호 단계 <b>{session.step+1} / 3</b></span><span>일치 기록 <b>{session.correct} / {session.step}</b></span></div></div>
    <p className="ark-recall-cue">{protocol.hint}</p><h4>{stage.prompt}</h4>
